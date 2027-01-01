@@ -78,7 +78,9 @@ Push-Location $Root
 try {
     $env:CGO_ENABLED = "0"
     & $GoBin mod tidy
-    & $GoBin test -v ./internal/...
+    # Skip audio playback tests on headless CI (no sound card)
+    $TestPkgs = & $GoBin list ./internal/... | Where-Object { $_ -notmatch '/audio$' }
+    & $GoBin test -v @TestPkgs
     if ($LASTEXITCODE -ne 0) { throw "单元测试失败" }
 
     # 3.5 Generate Windows .ico + 3-arch COFF .syso (RT_ICON + RT_GROUP_ICON + RT_MANIFEST)
