@@ -123,13 +123,27 @@ def write_text_keep_newlines(path: Path, text: str) -> None:
         f.write(text)
 
 
+def detect_newline(text: str) -> str:
+    return "\r\n" if "\r\n" in text else "\n"
+
+
+def to_lf(text: str) -> str:
+    return text.replace("\r\n", "\n")
+
+
+def restore_newlines(text: str, nl: str) -> str:
+    return text.replace("\n", nl) if nl != "\n" else text
+
+
 def sub_once(path: Path, pattern: str, repl: str, flags: int = 0) -> bool:
     if not path.exists():
         return False
     src = read_text_keep_newlines(path)
-    dst, n = re.subn(pattern, repl, src, count=1, flags=flags)
-    if n and dst != src:
-        write_text_keep_newlines(path, dst)
+    nl = detect_newline(src)
+    normalized = to_lf(src)
+    dst, n = re.subn(pattern, repl, normalized, count=1, flags=flags)
+    if n and dst != normalized:
+        write_text_keep_newlines(path, restore_newlines(dst, nl))
         return True
     return False
 
@@ -265,7 +279,9 @@ def patch_workflow(root: Path) -> list[str]:
     if not p.exists():
         print(f"!! 缺少 {rel}，请确认已用原作者文件覆盖。", file=sys.stderr)
         return []
-    src = read_text_keep_newlines(p)
+    raw = read_text_keep_newlines(p)
+    nl = detect_newline(raw)
+    src = to_lf(raw)
 
     # 已经是兼容版本就跳过
     if "RELEASE_STORE_PASSWORD" in src and "keytool -J-Duser.language=en" in src:
@@ -277,7 +293,7 @@ def patch_workflow(root: Path) -> list[str]:
     )
     dst, n = pattern.subn(lambda _m: SIGNING_STEP, src, count=1)
     if n == 1:
-        write_text_keep_newlines(p, dst)
+        write_text_keep_newlines(p, restore_newlines(dst, nl))
         return [rel]
     print(f"!! {rel} 中未找到原始的签名步骤，请手动检查。", file=sys.stderr)
     return []
@@ -396,7 +412,9 @@ def patch_release_extras(root: Path) -> list[str]:
     p = root / rel
     if not p.exists():
         return []
-    src = read_text_keep_newlines(p)
+    raw = read_text_keep_newlines(p)
+    nl = detect_newline(raw)
+    src = to_lf(raw)
     changed = False
 
     if "create-draft-release:" not in src or "build-windows:" not in src:
@@ -424,7 +442,7 @@ def patch_release_extras(root: Path) -> list[str]:
             print(f"!! {rel} 中未找到 publish-release job，无法设置依赖。", file=sys.stderr)
 
     if changed:
-        write_text_keep_newlines(p, src)
+        write_text_keep_newlines(p, restore_newlines(src, nl))
         return [rel]
     return []
 
@@ -440,7 +458,9 @@ def patch_windows_script(root: Path) -> list[str]:
     p = root / rel
     if not p.exists():
         return []
-    src = read_text_keep_newlines(p)
+    raw = read_text_keep_newlines(p)
+    nl = detect_newline(raw)
+    src = to_lf(raw)
     if "$TestPkgs" in src:
         return []
 
@@ -456,7 +476,7 @@ def patch_windows_script(root: Path) -> list[str]:
         f"{indent}& $GoBin test -v @TestPkgs"
     )
     dst = src[: m.start()] + repl + src[m.end():]
-    write_text_keep_newlines(p, dst)
+    write_text_keep_newlines(p, restore_newlines(dst, nl))
     return [rel]
 
 
@@ -469,7 +489,9 @@ def ensure_gitattributes(root: Path) -> list[str]:
     """
     rel = ".gitattributes"
     p = root / rel
-    src = read_text_keep_newlines(p) if p.exists() else ""
+    raw = read_text_keep_newlines(p) if p.exists() else ""
+    nl = detect_newline(raw)
+    src = to_lf(raw)
     lines = src.splitlines()
     needed = ["*.sh text eol=lf", "*.py text eol=lf"]
     missing = [line for line in needed if line not in [l.strip() for l in lines]]
@@ -478,7 +500,7 @@ def ensure_gitattributes(root: Path) -> list[str]:
     addition = "\n# 小橙子音乐：脚本统一按 LF 检出（Windows 下 CRLF 会导致 bash 无法执行）。\n" + "\n".join(missing) + "\n"
     if src and not src.endswith("\n"):
         src += "\n"
-    write_text_keep_newlines(p, src + addition)
+    write_text_keep_newlines(p, restore_newlines(src + addition, nl))
     return [rel]
 
 
