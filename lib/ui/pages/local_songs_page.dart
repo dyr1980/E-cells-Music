@@ -35,6 +35,11 @@ class _LocalSongsPageState extends State<LocalSongsPage> {
   void initState() {
     super.initState();
     _searchController.addListener(_onSearchChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        widget.localMusic.prefetchCovers();
+      }
+    });
   }
 
   @override
@@ -570,7 +575,7 @@ class _LocalSongsPageState extends State<LocalSongsPage> {
             Positioned(
               left: 0,
               right: 0,
-              bottom: MediaQuery.paddingOf(context).bottom + 10,
+              bottom: 0,
               child: MiniPlayerSlot(
                 player: widget.player,
                 auth: widget.auth,

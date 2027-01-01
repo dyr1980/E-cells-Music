@@ -41,19 +41,11 @@ import java.io.File
 import kotlin.concurrent.thread
 
 class MainActivity : AudioServiceActivity() {
-    // 易格音乐同款启动画面（LaunchTheme = Theme.SplashScreen）：必须在
-    // super.onCreate 之前安装，否则 API 31+ 不应用自定义启动屏、26-30 无
-    // 兼容层。经 SplashCompat（Java 桥接）调用：core-splashscreen 把
-    // installSplashScreen 编译成伴生扩展形态，本项目 Kotlin 2.2.20 无法
-    // 解析该符号，Java 静态调用不受影响。
-    override fun onCreate(savedInstanceState: Bundle?) {
-        SplashCompat.install(this)
-        super.onCreate(savedInstanceState)
-    }
 
     private val updateDownloads = mutableMapOf<Long, String>()
     private var downloadReceiverRegistered = false
     private var desktopLyricsChannel: MethodChannel? = null
+    private var lockScreenLyricsChannel: MethodChannel? = null
     // 语音点歌（系统助手/车机语音）：冷启动时 Flutter 引擎尚未就绪，
     // query 先暂存在原生侧，Dart 侧 init 完成后经 ready 冲刷（易格同构）。
     private var voiceSearchChannel: MethodChannel? = null
@@ -67,6 +59,7 @@ class MainActivity : AudioServiceActivity() {
     private var bassBoostSessionId: Int? = null
     private var equalizer: Equalizer? = null
     private var equalizerSessionId: Int? = null
+    private var cachedEqualizerConfig: Map<String, Any>? = null
     private var loudnessEnhancer: LoudnessEnhancer? = null
     private var loudnessEnhancerSessionId: Int? = null
     private var virtualizer: Virtualizer? = null
@@ -78,6 +71,7 @@ class MainActivity : AudioServiceActivity() {
     // 自定义下载路径（storage_access channel）的运行时写权限请求结果。
     private var pendingWritePermissionResult: MethodChannel.Result? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val ioExecutor = java.util.concurrent.Executors.newFixedThreadPool(4)
 
     companion object {
         private const val REQUEST_READ_AUDIO = 1001
@@ -320,12 +314,14 @@ class MainActivity : AudioServiceActivity() {
                             result.error("no_permission", "READ_MEDIA_AUDIO permission not granted", null)
                             return@setMethodCallHandler
                         }
-                        runCatching {
-                            queryLocalSongs()
-                        }.onSuccess { songs ->
-                            result.success(songs)
-                        }.onFailure { error ->
-                            result.error("query_failed", error.message, null)
+                        ioExecutor.execute {
+                            runCatching {
+                                queryLocalSongs()
+                            }.onSuccess { songs ->
+                                mainHandler.post { result.success(songs) }
+                            }.onFailure { error ->
+                                mainHandler.post { result.error("query_failed", error.message, null) }
+                            }
                         }
                     }
                     "getAlbumArt" -> {
@@ -335,33 +331,38 @@ class MainActivity : AudioServiceActivity() {
                             result.success(null)
                             return@setMethodCallHandler
                         }
-                        runCatching {
-                            var bytes: ByteArray? = null
-                            if (albumId != null && albumId > 0) {
-                                bytes = getAlbumArtBytes(albumId)
+                        ioExecutor.execute {
+                            runCatching {
+                                var bytes: ByteArray? = null
+                                if (albumId != null && albumId > 0) {
+                                    bytes = getAlbumArtBytes(albumId)
+                                }
+                                if (bytes == null && !filePath.isNullOrEmpty()) {
+                                    bytes = getEmbeddedPicture(filePath)
+                                }
+                                bytes
+                            }.onSuccess { bytes ->
+                                mainHandler.post { result.success(bytes) }
+                            }.onFailure { error ->
+                                mainHandler.post { result.error("album_art_failed", error.message, null) }
                             }
-                            if (bytes == null && !filePath.isNullOrEmpty()) {
-                                bytes = getEmbeddedPicture(filePath)
-                            }
-                            bytes
-                        }.onSuccess { bytes ->
-                            result.success(bytes)
-                        }.onFailure { error ->
-                            result.error("album_art_failed", error.message, null)
                         }
                     }
                     "getEmbeddedPicture" -> {
                         val filePath = call.argument<String>("filePath")
+                        val headers = call.argument<Map<String, String>>("headers")
                         if (filePath.isNullOrEmpty()) {
                             result.success(null)
                             return@setMethodCallHandler
                         }
-                        runCatching {
-                            getEmbeddedPicture(filePath)
-                        }.onSuccess { bytes ->
-                            result.success(bytes)
-                        }.onFailure { error ->
-                            result.error("embedded_picture_failed", error.message, null)
+                        ioExecutor.execute {
+                            runCatching {
+                                getEmbeddedPicture(filePath, headers)
+                            }.onSuccess { bytes ->
+                                mainHandler.post { result.success(bytes) }
+                            }.onFailure { error ->
+                                mainHandler.post { result.error("embedded_picture_failed", error.message, null) }
+                            }
                         }
                     }
                     "getEmbeddedLyrics" -> {
@@ -370,12 +371,14 @@ class MainActivity : AudioServiceActivity() {
                             result.success(null)
                             return@setMethodCallHandler
                         }
-                        runCatching {
-                            getEmbeddedLyrics(filePath)
-                        }.onSuccess { lyrics ->
-                            result.success(lyrics)
-                        }.onFailure { error ->
-                            result.error("lyrics_failed", error.message, null)
+                        ioExecutor.execute {
+                            runCatching {
+                                getEmbeddedLyrics(filePath)
+                            }.onSuccess { lyrics ->
+                                mainHandler.post { result.success(lyrics) }
+                            }.onFailure { error ->
+                                mainHandler.post { result.error("lyrics_failed", error.message, null) }
+                            }
                         }
                     }
                     else -> result.notImplemented()
@@ -591,6 +594,103 @@ class MainActivity : AudioServiceActivity() {
                 desktopLyricsChannel?.invokeMethod(
                     "onLockChanged",
                     mapOf("locked" to locked)
+                )
+            }
+        }
+
+        // 锁屏歌词（独立开关 + 全屏原生锁屏滚动歌词）
+        LockScreenLyricManager.init(this)
+        lockScreenLyricsChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "shiyin_music/lock_screen_lyrics"
+        )
+        lockScreenLyricsChannel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "checkPermission" -> {
+                    result.success(Settings.canDrawOverlays(this))
+                }
+                "requestPermission" -> {
+                    val intent = Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(intent)
+                    result.success(null)
+                }
+                "setEnabled" -> {
+                    val enabled = call.argument<Boolean>("enabled") ?: false
+                    LockScreenLyricManager.setEnabled(this, enabled)
+                    result.success(null)
+                }
+                "updateTrack" -> {
+                    val title = call.argument<String>("title") ?: ""
+                    val artist = call.argument<String>("artist") ?: ""
+                    val coverUrl = call.argument<String>("coverUrl")
+                    LockScreenLyricManager.updateTrack(this, title, artist, coverUrl)
+                    result.success(null)
+                }
+                "loadLyrics" -> {
+                    val lyricsJson = call.argument<String>("lyrics") ?: "[]"
+                    val currentTimeMs = (call.argument<Number>("currentTimeMs") ?: 0).toLong()
+                    val isPlaying = call.argument<Boolean>("isPlaying") ?: false
+                    val speed = call.argument<Number>("playbackSpeed")?.toDouble()
+                        ?: LockScreenLyricManager.playbackSpeed
+                    val lines = parseLyricLines(lyricsJson)
+                    LockScreenLyricManager.loadLyrics(this, lines, currentTimeMs, isPlaying, speed)
+                    result.success(null)
+                }
+                "setPlaybackState" -> {
+                    val isPlaying = call.argument<Boolean>("isPlaying") ?: false
+                    val currentTimeMs = (call.argument<Number>("currentTimeMs") ?: 0).toLong()
+                    val speed = call.argument<Number>("playbackSpeed")?.toDouble()
+                        ?: LockScreenLyricManager.playbackSpeed
+                    LockScreenLyricManager.setPlaybackState(this, isPlaying, currentTimeMs, speed)
+                    result.success(null)
+                }
+                "setPlaybackSpeed" -> {
+                    val speed = call.argument<Number>("speed")?.toDouble() ?: 1.0
+                    LockScreenLyricManager.setPlaybackSpeed(this, speed)
+                    result.success(null)
+                }
+                "showPreview" -> {
+                    LockScreenLyricManager.showPreview(this)
+                    result.success(null)
+                }
+                "seekTo" -> {
+                    val currentTimeMs = (call.argument<Number>("currentTimeMs") ?: 0).toLong()
+                    LockScreenLyricManager.seekTo(this, currentTimeMs)
+                    result.success(null)
+                }
+                "calibratePosition" -> {
+                    val currentTimeMs = (call.argument<Number>("currentTimeMs") ?: 0).toLong()
+                    LockScreenLyricManager.calibratePosition(this, currentTimeMs)
+                    result.success(null)
+                }
+                "updateSettings" -> {
+                    val style = call.argument<String>("style")
+                    val fontSize = call.argument<Number>("fontSize")?.toFloat()
+                    val highlightColor = call.argument<Number>("highlightColor")?.toInt()
+                    val alignment = call.argument<String>("alignment")
+                    val showTranslation = call.argument<Boolean>("showTranslation")
+                    LockScreenLyricManager.updateSettings(
+                        this,
+                        style = style,
+                        fontSize = fontSize,
+                        highlightColor = highlightColor,
+                        alignment = alignment,
+                        showTranslation = showTranslation
+                    )
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        LockScreenLyricManager.playbackActionListener = { action ->
+            mainHandler.post {
+                lockScreenLyricsChannel?.invokeMethod(
+                    "onPlaybackAction",
+                    mapOf("action" to action)
                 )
             }
         }
@@ -1133,9 +1233,33 @@ class MainActivity : AudioServiceActivity() {
 
     private fun equalizerConfig(audioSessionId: Int?): Map<String, Any>? {
         if (audioSessionId == null || audioSessionId <= 0) {
-            return null
+            return cachedEqualizerConfig
         }
-        val effect = ensureEqualizer(audioSessionId)
+        // 已挂载同会话实例时直接读取实时频段；
+        // 未启用 EQ 时优先返回已缓存的硬件频段表，绝不在每次切歌/新会话时
+        // 无故 new Equalizer(0, sessionId) 再立刻 release() 引发 AudioFlinger 通路切换“刺啦”爆音。
+        val active = if (equalizerSessionId == audioSessionId) equalizer else null
+        if (active != null) {
+            val config = readEqualizerSpec(active)
+            cachedEqualizerConfig = config
+            return config
+        }
+        cachedEqualizerConfig?.let { return it }
+
+        val probe = Equalizer(0, audioSessionId)
+        return try {
+            val config = readEqualizerSpec(probe)
+            cachedEqualizerConfig = config
+            config
+        } finally {
+            runCatching {
+                probe.enabled = false
+                probe.release()
+            }
+        }
+    }
+
+    private fun readEqualizerSpec(effect: Equalizer): Map<String, Any> {
         val range = effect.bandLevelRange
         val bands = (0 until effect.numberOfBands).map { index ->
             val band = index.toShort()
@@ -1156,7 +1280,14 @@ class MainActivity : AudioServiceActivity() {
         levels: List<Int>
     ): Boolean {
         if (!enabled) {
-            releaseEqualizer()
+            // 同会话内仅置为静默直通，不在音频播放途中 release() 拔除 DSP 节点，
+            // 避免 AudioFlinger 在 Offload/Direct 与 Normal Mixer 通路间跳变产生爆音。
+            val current = equalizer ?: return true
+            if (audioSessionId != null && equalizerSessionId == audioSessionId) {
+                runCatching { current.enabled = false }
+            } else {
+                releaseEqualizer()
+            }
             return true
         }
         if (audioSessionId == null || audioSessionId <= 0) {
@@ -1170,7 +1301,9 @@ class MainActivity : AudioServiceActivity() {
             val level = levels[index].coerceIn(range[0].toInt(), range[1].toInt())
             effect.setBandLevel(index.toShort(), level.toShort())
         }
-        effect.enabled = true
+        if (!effect.enabled) {
+            effect.enabled = true
+        }
         return true
     }
 
@@ -1199,8 +1332,16 @@ class MainActivity : AudioServiceActivity() {
         enabled: Boolean,
         strength: Int
     ): Boolean {
-        if (!enabled) {
-            releaseBassBoost()
+        if (!enabled || strength <= 0) {
+            val current = bassBoost ?: return true
+            if (audioSessionId != null && bassBoostSessionId == audioSessionId) {
+                runCatching {
+                    if (current.strengthSupported) current.setStrength(0)
+                    current.enabled = false
+                }
+            } else {
+                releaseBassBoost()
+            }
             return true
         }
         if (audioSessionId == null || audioSessionId <= 0) {
@@ -1223,7 +1364,9 @@ class MainActivity : AudioServiceActivity() {
         } else {
             effect.setStrength(if (clampedStrength > 0) 1000 else 0)
         }
-        effect.enabled = true
+        if (!effect.enabled) {
+            effect.enabled = true
+        }
         return true
     }
 
@@ -1248,8 +1391,16 @@ class MainActivity : AudioServiceActivity() {
         enabled: Boolean,
         strength: Int
     ): Boolean {
-        if (!enabled) {
-            releaseVirtualizer()
+        if (!enabled || strength <= 0) {
+            val current = virtualizer ?: return true
+            if (audioSessionId != null && virtualizerSessionId == audioSessionId) {
+                runCatching {
+                    if (current.strengthSupported) current.setStrength(0)
+                    current.enabled = false
+                }
+            } else {
+                releaseVirtualizer()
+            }
             return true
         }
         if (audioSessionId == null || audioSessionId <= 0) {
@@ -1272,7 +1423,9 @@ class MainActivity : AudioServiceActivity() {
         } else {
             effect.setStrength(if (clampedStrength > 0) 1000 else 0)
         }
-        effect.enabled = true
+        if (!effect.enabled) {
+            effect.enabled = true
+        }
         return true
     }
 
@@ -1290,15 +1443,21 @@ class MainActivity : AudioServiceActivity() {
      * 配置响度增益(基于已分析的 LUFS 差值)。
      * 使用 Android [LoudnessEnhancer] 仅放大轻歌(增益范围 0~1500 mB);
      * 响歌衰减由 Dart 侧 [AudioPlayer.setVolume] 完成,LoudnessEnhancer 不支持负增益。
-     * 仿照 [configureBassBoost] 范式:sessionId 不变则复用,否则释放重建。
+     * 同 audioSessionId 内禁用或归零时仅 setTargetGain(0) 保持单位增益直通,
+     * 绝不在切歌/播放途中反复 release() 与重建导致 AudioFlinger 混音通路切换爆音。
      */
     private fun configureLoudnessGain(
         audioSessionId: Int?,
         enabled: Boolean,
         gainMb: Int
     ): Boolean {
-        if (!enabled) {
-            releaseLoudnessGain()
+        if (!enabled || gainMb <= 0) {
+            val current = loudnessEnhancer ?: return true
+            if (audioSessionId != null && loudnessEnhancerSessionId == audioSessionId) {
+                runCatching { current.setTargetGain(0) }
+            } else {
+                releaseLoudnessGain()
+            }
             return true
         }
         if (audioSessionId == null || audioSessionId <= 0) {
@@ -1317,11 +1476,11 @@ class MainActivity : AudioServiceActivity() {
             }
         }
 
-        // LoudnessEnhancer 仅支持正向放大(setTargetGain 文档限定 "amplified"),
-        // 负值衰减属未定义行为,故下限为 0;响歌衰减由 Dart 侧 setVolume 完成。
         val clampedGain = gainMb.coerceIn(0, 1500)
         effect.setTargetGain(clampedGain)
-        effect.enabled = true
+        if (!effect.enabled) {
+            effect.enabled = true
+        }
         return true
     }
 
@@ -1428,11 +1587,13 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
-    private fun getEmbeddedPicture(filePath: String): ByteArray? {
+    private fun getEmbeddedPicture(filePath: String, headers: Map<String, String>? = null): ByteArray? {
         val retriever = android.media.MediaMetadataRetriever()
         return try {
             if (filePath.startsWith("content://")) {
                 retriever.setDataSource(this, Uri.parse(filePath))
+            } else if (filePath.startsWith("http://") || filePath.startsWith("https://")) {
+                retriever.setDataSource(filePath, headers ?: emptyMap())
             } else {
                 retriever.setDataSource(filePath)
             }
@@ -1475,6 +1636,7 @@ class MainActivity : AudioServiceActivity() {
             unregisterReceiver(downloadReceiver)
             downloadReceiverRegistered = false
         }
+        LockScreenLyricManager.playbackActionListener = null
         super.onDestroy()
     }
 }

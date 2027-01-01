@@ -34,7 +34,6 @@ jobs:
             abi: arm32
             rust-target: armv7-linux-androideabi
             flutter-target: android-arm
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -123,6 +122,20 @@ jobs:
           cp "$SRC" "$DST"
           echo "path=$DST" >> "$GITHUB_OUTPUT"
           ls -lh "$DST"
+          # 版本一致性守卫（对齐原作者，仅 tag 为 x.y.z 时校验）：
+          # tag 与 pubspec.yaml 的 version 必须一致，否则 APK 版本漂移会破坏应用内更新比对。
+          if [[ "${{ github.ref_name }}" =~ ^v([0-9]+\.[0-9]+\.[0-9]+) ]]; then
+            tag_ver="${BASH_REMATCH[1]}"
+            pub_ver=$(grep -m1 -E '^version:' pubspec.yaml | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+            if [ -z "$pub_ver" ]; then
+              echo "::error::pubspec.yaml 中未找到 version: x.y.z"
+              exit 1
+            fi
+            if [ "$pub_ver" != "$tag_ver" ]; then
+              echo "::error::版本不一致：tag v$tag_ver 与 pubspec.yaml $pub_ver 不匹配，请对齐后再打 tag"
+              exit 1
+            fi
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -133,6 +146,8 @@ jobs:
   publish-release:
     name: Auto Publish to Release
     needs: build-apk
+    # 仅 tag 推送才发布，避免 workflow_dispatch 手动触发误发 Release（对齐原作者语义）
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -147,29 +162,46 @@ jobs:
             VERSION=$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
             echo "TAG_NAME=v$VERSION" >> $GITHUB_OUTPUT
           fi
-          
+
       - name: Set Env
         run: echo "TAG_NAME=${{ steps.version.outputs.TAG_NAME }}" >> $GITHUB_ENV
 
-      - name: Download all APKs
+      - name: Download impeller arm64 APK
         uses: actions/download-artifact@v4
         with:
+          name: apk-impeller-arm64-${{ env.TAG_NAME }}
           path: dist
-          merge-multiple: true
 
+      - name: Download skia arm64 APK
+        uses: actions/download-artifact@v4
+        with:
+          name: apk-skia-arm64-${{ env.TAG_NAME }}
+          path: dist
+
+      - name: Download skia arm32 APK
+        uses: actions/download-artifact@v4
+        with:
+          name: apk-skia-arm32-${{ env.TAG_NAME }}
+          path: dist
+
+      # 1.x 老客户端按附件名 `-${abi}-` 选包，另拷两份旧命名别名（指向 skia 变体）。
       - name: Create legacy-named alias APKs (for 1.x clients)
         run: |
           cd dist
-          cp "xcz-music-${{ env.TAG_NAME }}-skia-arm64.apk" "xcz-music-arm64-v8a-${{ env.TAG_NAME }}.apk" || true
-          cp "xcz-music-${{ env.TAG_NAME }}-skia-arm32.apk" "xcz-music-armeabi-v7a-${{ env.TAG_NAME }}.apk" || true
+          cp "xcz-music-${{ env.TAG_NAME }}-skia-arm64.apk" \
+             "xcz-music-arm64-v8a-${{ env.TAG_NAME }}.apk"
+          cp "xcz-music-${{ env.TAG_NAME }}-skia-arm32.apk" \
+             "xcz-music-armeabi-v7a-${{ env.TAG_NAME }}.apk"
           ls -la
 
-      - name: Generate checksums.txt
+      # 每个 APK 旁生成 `<文件名>.sha256` sidecar（对齐原作者约定）。
+      - name: Generate sha256 sidecars
         run: |
           cd dist
-          sha256sum xcz-music-*.apk > "xcz-music-${{ env.TAG_NAME }}-checksums.txt"
-          echo "Generated checksum file content:"
-          cat "xcz-music-${{ env.TAG_NAME }}-checksums.txt"
+          for f in xcz-music-*.apk; do
+            sha256sum "$f" > "$f.sha256"
+          done
+          ls -la *.sha256
 
       - name: Release
         uses: softprops/action-gh-release@v2
@@ -179,8 +211,6 @@ jobs:
           draft: false
           prerelease: false
           generate_release_notes: true
-          # 👇👇👇 最强AI加上的关键防错护盾，允许覆盖同名 Release 的文件，防止重复触发报错
-          allow_updates: true
           body: |
             ## 📥 下载指南
             * **主流手机/新车机**：下载 `impeller-arm64.apk`
@@ -188,8 +218,17 @@ jobs:
             * **老旧车机 (32位)**：下载 `armeabi-v7a.apk`
             
             *注：32位老设备请勿下载 impeller 版本。*
+          # 显式列出、按固定顺序上传（impeller-arm64 在前），避免通配顺序不确定
           files: |
-            dist/*.apk
-            dist/*-checksums.txt
+            dist/xcz-music-${{ env.TAG_NAME }}-impeller-arm64.apk
+            dist/xcz-music-${{ env.TAG_NAME }}-impeller-arm64.apk.sha256
+            dist/xcz-music-${{ env.TAG_NAME }}-skia-arm64.apk
+            dist/xcz-music-${{ env.TAG_NAME }}-skia-arm64.apk.sha256
+            dist/xcz-music-${{ env.TAG_NAME }}-skia-arm32.apk
+            dist/xcz-music-${{ env.TAG_NAME }}-skia-arm32.apk.sha256
+            dist/xcz-music-arm64-v8a-${{ env.TAG_NAME }}.apk
+            dist/xcz-music-arm64-v8a-${{ env.TAG_NAME }}.apk.sha256
+            dist/xcz-music-armeabi-v7a-${{ env.TAG_NAME }}.apk
+            dist/xcz-music-armeabi-v7a-${{ env.TAG_NAME }}.apk.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

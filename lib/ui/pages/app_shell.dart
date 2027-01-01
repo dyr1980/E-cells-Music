@@ -9,22 +9,27 @@ import '../../controllers/mv_player_controller.dart';
 import '../../controllers/player_controller.dart';
 import '../../controllers/theme_controller.dart';
 import '../../controllers/local_music_controller.dart';
+import '../../controllers/webdav_controller.dart';
 import '../../services/cache_service.dart';
 import '../../services/music_api.dart';
 import '../widgets/artwork.dart';
 import '../widgets/lazy_indexed_stack.dart';
+import '../widgets/netease_mini_player_bar.dart';
 import '../widgets/toast.dart';
 import '../widgets/touch_sidebar.dart';
 import '../widgets/car_left_player_panel.dart';
 import '../adaptive_layout.dart';
+import '../design_tokens.dart';
 import '../desktop/desktop_shell.dart';
 import '../keyboard_focus_guard.dart';
 import '../keyboard_shortcuts.dart';
 import '../form_factor.dart';
+import '../netease_theme_extension.dart';
 import '../player/player_route.dart';
 import 'home_page.dart';
 import 'library_page.dart';
 import 'mv_player_page.dart';
+import 'playlist_detail_page.dart';
 import 'search_page.dart';
 import 'settings_page.dart';
 
@@ -38,6 +43,7 @@ class AppShell extends StatefulWidget {
     required this.downloads,
     required this.theme,
     required this.localMusic,
+    this.webDavController,
   });
 
   final MusicApi api;
@@ -47,6 +53,7 @@ class AppShell extends StatefulWidget {
   final DownloadController downloads;
   final ThemeController theme;
   final LocalMusicController localMusic;
+  final WebDavController? webDavController;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -223,6 +230,7 @@ class _AppShellState extends State<AppShell> {
                             downloads: widget.downloads,
                             theme: widget.theme,
                             localMusic: widget.localMusic,
+                            webDavController: widget.webDavController,
                           );
 
                           final pages = [homePage, libraryPage];
@@ -254,8 +262,10 @@ class _AppShellState extends State<AppShell> {
       );
     }
 
-    // Original Portrait Layout
-    final useTouchSidebar = AdaptiveLayout.isTouchSidebarWidth(size.width);
+    // Original Portrait / Tablet / Compact Landscape Layout
+    final isLandscapeNoCar = isLandscape && !widget.theme.carModeEnabled;
+    final useTouchSidebar = isLandscapeNoCar || AdaptiveLayout.isTouchSidebarWidth(size.width);
+    final isCompactSidebar = isLandscapeNoCar && size.width < AdaptiveLayout.kTouchSidebarStartWidth;
     final portraitIndex = _getPortraitIndex();
 
     final homePage = HomePage(
@@ -288,6 +298,7 @@ class _AppShellState extends State<AppShell> {
       downloads: widget.downloads,
       theme: widget.theme,
       localMusic: widget.localMusic,
+      webDavController: widget.webDavController,
     );
 
     final pages = [homePage, libraryPage];
@@ -299,39 +310,43 @@ class _AppShellState extends State<AppShell> {
     );
 
     if (useTouchSidebar) {
-      // 平板触屏侧栏：把首页三个子 tab（推荐/排行榜/电台）与「我的」
-      // 全部提升为一级导航，顶部搜索胶囊直达搜索页（替代被顶栏收起的
-      // 移动端搜索栏），底部停靠迷你播放器。
+      // 平板/横屏触屏侧栏（对齐 PC 端网易云经典左侧分组导航）：
+      // 在线音乐（发现音乐 / 排行榜 / 漫游电台）+ 我的音乐 + 我的歌单直达树。
       mainContent = Row(
         children: [
           TouchSidebar(
+            compact: isCompactSidebar,
             items: const [
               TouchSidebarItem(
                 icon: Icons.explore_outlined,
                 activeIcon: Icons.explore_rounded,
-                label: '推荐',
+                label: '发现音乐',
+                group: '在线音乐',
               ),
               TouchSidebarItem(
                 icon: Icons.leaderboard_outlined,
                 activeIcon: Icons.leaderboard_rounded,
                 label: '排行榜',
+                group: '在线音乐',
               ),
               TouchSidebarItem(
                 icon: Icons.radio_outlined,
                 activeIcon: Icons.radio_rounded,
-                label: '电台',
+                label: '漫游电台',
+                group: '在线音乐',
               ),
               TouchSidebarItem(
                 icon: Icons.person_outline_rounded,
                 activeIcon: Icons.person_rounded,
-                label: '我的',
+                label: '我的音乐',
+                group: '我的音乐',
               ),
             ],
             // 条目序号 → shellIndex（0=我的，1/2/3=首页子 tab）。
             selectedIndex: _index == 0 ? 3 : _index - 1,
             onSelect: (itemIndex) {
               final shellIndex = itemIndex == 3 ? 0 : itemIndex + 1;
-              // 双击「推荐」：回顶 + 刷新（与底栏/旧 NavigationRail 行为一致）。
+              // 双击「发现音乐」：回顶 + 刷新。
               if (shellIndex == 1) {
                 final now = appShellNow();
                 if (_lastRailHomeTapTime != null &&
@@ -356,6 +371,32 @@ class _AppShellState extends State<AppShell> {
                 ),
               ),
             ),
+            onToggleTheme: () => widget.theme.toggleDarkLight(
+              Theme.of(context).brightness,
+            ),
+            onSettingsTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => SettingsPage(
+                  api: widget.api,
+                  auth: widget.auth,
+                  player: widget.player,
+                  theme: widget.theme,
+                  downloads: widget.downloads,
+                  cache: widget.cache,
+                  localMusic: widget.localMusic,
+                ),
+              ),
+            ),
+            onOpenPlaylist: (pl) => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => PlaylistDetailPage(
+                  api: widget.api,
+                  auth: widget.auth,
+                  player: widget.player,
+                  playlist: pl,
+                ),
+              ),
+            ),
             player: widget.player,
             auth: widget.auth,
           ),
@@ -366,14 +407,14 @@ class _AppShellState extends State<AppShell> {
     }
 
     return Scaffold(
-      extendBody: true,
+      extendBody: false,
       body: AdaptiveContentPadding(child: mainContent),
       bottomNavigationBar: useTouchSidebar
           ? null
-          : _FloatingBottomBar(
-              currentIndex: portraitIndex,
-              onTap: _setPortraitIndex,
-              onHomeDoubleTap: _handleHomeDoubleTap,
+          : _NeteaseBottomDock(
+              shellIndex: _index,
+              onSelectShellIndex: _setShellIndex,
+              onDiscoverDoubleTap: _handleHomeDoubleTap,
               player: widget.player,
               auth: widget.auth,
             ),
@@ -381,14 +422,15 @@ class _AppShellState extends State<AppShell> {
   }
 
   Widget _buildCarTopNavBar(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final tabs = ['我的', '推荐', '排行榜', '电台'];
+    final palette = context.ncPalette;
+    final tabs = ['我的', '发现', '排行榜', '漫游'];
     final topInset = MediaQuery.paddingOf(context).top;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       // 顶部加上状态栏高度，避免导航栏内容被状态栏遮挡
       padding: EdgeInsets.fromLTRB(16, topInset, 16, 0),
-      height: 72 + topInset, // Increased from 64
+      height: 68 + topInset,
+      color: palette.bgSurface,
       child: Row(
         children: [
           // Search Pill Button — 纯搜索入口，点击直达搜索页，杜绝首页误触
@@ -404,20 +446,14 @@ class _AppShellState extends State<AppShell> {
               ),
             ),
             child: Container(
-              height: 46,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
               decoration: BoxDecoration(
-                color: isDark
-                    ? colorScheme.surfaceContainerHighest
-                    : colorScheme.surfaceContainerHighest.withValues(
-                        alpha: .54,
-                      ),
-                borderRadius: BorderRadius.circular(23),
+                color: palette.bgInput,
+                borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color: isDark
-                      ? colorScheme.outlineVariant.withValues(alpha: .85)
-                      : colorScheme.outlineVariant.withValues(alpha: .45),
-                  width: 1,
+                  color: palette.borderHairline,
+                  width: AppBorder.hairline,
                 ),
               ),
               child: Row(
@@ -425,28 +461,24 @@ class _AppShellState extends State<AppShell> {
                 children: [
                   Icon(
                     Icons.search_rounded,
-                    color: isDark
-                        ? colorScheme.onSurface.withValues(alpha: .92)
-                        : colorScheme.onSurfaceVariant,
-                    size: 22,
+                    color: palette.textSecondary,
+                    size: 21,
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '搜索',
+                    '搜索歌曲、歌手',
                     style: TextStyle(
-                      color: isDark
-                          ? colorScheme.onSurface.withValues(alpha: .92)
-                          : colorScheme.onSurfaceVariant,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                      color: palette.textSecondary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(width: 24),
-          // Choice Chip Tabs
+          const SizedBox(width: 20),
+          // 网易云经典红下划线/柔光胶囊 Tab，大触控区保障驾驶安全
           Expanded(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -454,24 +486,21 @@ class _AppShellState extends State<AppShell> {
                 children: [
                   for (final entry in tabs.indexed)
                     Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                      ), // Increased from 6
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: ChoiceChip(
                         showCheckmark: false,
                         label: Text(
                           entry.$2,
                           style: TextStyle(
-                            fontSize: 17, // Increased from default
+                            fontSize: 16.5,
                             fontWeight: _index == entry.$1
-                                ? FontWeight.w900
-                                : FontWeight.w600,
+                                ? FontWeight.w800
+                                : FontWeight.w500,
                           ),
                         ),
                         selected: _index == entry.$1,
                         onSelected: (selected) {
                           if (selected) {
-                            // 切到其它页面：只切换、保持各页滚动位置，不刷新。
                             setState(() {
                               _index = entry.$1;
                               if (entry.$1 >= 1 && entry.$1 <= 3) {
@@ -479,28 +508,28 @@ class _AppShellState extends State<AppShell> {
                               }
                             });
                           } else {
-                            // 点中当前页面：回顶并刷新，不切换页面。
                             _handleCarTabReselect(entry.$1);
                           }
                         },
-                        selectedColor: colorScheme.primary.withValues(
-                          alpha: 0.18,
-                        ),
+                        selectedColor: palette.accent,
                         labelStyle: TextStyle(
                           color: _index == entry.$1
-                              ? colorScheme.primary
-                              : colorScheme.onSurfaceVariant,
+                              ? Colors.white
+                              : palette.textSecondary,
                         ),
-                        backgroundColor: Colors.transparent,
-                        side: BorderSide.none,
+                        backgroundColor: palette.bgApp,
+                        side: BorderSide(
+                          color: _index == entry.$1
+                              ? palette.accent
+                              : palette.borderHairline,
+                          width: AppBorder.hairline,
+                        ),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
-                        ), // Added explicit padding
+                          horizontal: 18,
+                          vertical: 9,
+                        ),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            12,
-                          ), // Added explicit shape for larger tap area
+                          borderRadius: BorderRadius.circular(20),
                         ),
                       ),
                     ),
@@ -508,11 +537,23 @@ class _AppShellState extends State<AppShell> {
               ),
             ),
           ),
+          IconButton(
+            tooltip: isDark ? '切换浅色模式' : '切换深色模式',
+            iconSize: 24,
+            color: palette.textSecondary,
+            icon: Icon(
+              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+            ),
+            onPressed: () => widget.theme.toggleDarkLight(
+              Theme.of(context).brightness,
+            ),
+          ),
           // Settings Icon
           IconButton(
             tooltip: '设置',
-            iconSize: 28, // Increased iconSize from default (24)
-            icon: const Icon(Icons.settings_rounded),
+            iconSize: 26,
+            color: palette.textSecondary,
+            icon: const Icon(Icons.settings_outlined),
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
@@ -535,106 +576,117 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
-/// 悬浮胶囊底栏（实色，无 BackdropFilter）— 参考上游 ` _LiquidGlassBottomBar` 的居中唱片交互，
-/// 但以实色 + 轻阴影实现，避免 `ImageFilter.blur` 在车机/低端机上的离屏缓冲与掉帧。
-class _FloatingBottomBar extends StatefulWidget {
-  const _FloatingBottomBar({
-    required this.currentIndex,
-    required this.onTap,
-    this.onHomeDoubleTap,
+/// 网易云经典双层吸底栏：
+/// 上层为全宽吸底黑胶迷你播放条（[NeteaseMiniPlayerBar]），
+/// 下层为 4 Tab 经典底部导航栏（发现 / 排行 / 漫游 / 我的）。
+class _NeteaseBottomDock extends StatefulWidget {
+  const _NeteaseBottomDock({
+    required this.shellIndex,
+    required this.onSelectShellIndex,
+    required this.onDiscoverDoubleTap,
     required this.player,
     required this.auth,
   });
 
-  final int currentIndex;
-  final ValueChanged<int> onTap;
-  final VoidCallback? onHomeDoubleTap;
+  final int shellIndex;
+  final ValueChanged<int> onSelectShellIndex;
+  final VoidCallback onDiscoverDoubleTap;
   final PlayerController player;
   final AuthController auth;
 
   @override
-  State<_FloatingBottomBar> createState() => _FloatingBottomBarState();
+  State<_NeteaseBottomDock> createState() => _NeteaseBottomDockState();
 }
 
-class _FloatingBottomBarState extends State<_FloatingBottomBar> {
-  DateTime? _lastHomeTapTime;
+class _NeteaseBottomDockState extends State<_NeteaseBottomDock> {
+  DateTime? _lastDiscoverTapTime;
 
-  void _handleHomeTap() {
-    // 双击检测只用这里的计时窗口：不注册 InkWell.onDoubleTap，
-    // 否则 Flutter 会为消歧而把每次单击推迟 ~300ms 才派发。
-    final now = appShellNow();
-    if (_lastHomeTapTime != null &&
-        now.difference(_lastHomeTapTime!) < const Duration(milliseconds: 350)) {
-      _lastHomeTapTime = null;
-      widget.onHomeDoubleTap?.call();
-      return;
+  void _handleTabTap(int targetShellIndex) {
+    if (targetShellIndex == 1) {
+      final now = appShellNow();
+      if (_lastDiscoverTapTime != null &&
+          now.difference(_lastDiscoverTapTime!) <
+              const Duration(milliseconds: 350)) {
+        _lastDiscoverTapTime = null;
+        widget.onDiscoverDoubleTap();
+        return;
+      }
+      _lastDiscoverTapTime = now;
+    } else {
+      _lastDiscoverTapTime = null;
     }
-    _lastHomeTapTime = now;
-    widget.onTap(0);
-  }
-
-  void _handleLibraryTap() {
-    _lastHomeTapTime = null;
-    widget.onTap(1);
+    widget.onSelectShellIndex(targetShellIndex);
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = context.ncPalette;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(24, 0, 24, bottomInset > 0 ? bottomInset : 12),
-        child: Container(
-          height: 62,
-          constraints: const BoxConstraints(maxWidth: 380),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        NeteaseMiniPlayerBar(
+          player: widget.player,
+          auth: widget.auth,
+          includeBottomSafeArea: false,
+        ),
+        DecoratedBox(
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E2433) : Colors.white,
-            borderRadius: BorderRadius.circular(32),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: .12)
-                  : colorScheme.outlineVariant.withValues(alpha: .5),
-              width: 1,
+            color: palette.bgSurface,
+            border: Border(
+              top: BorderSide(
+                color: palette.borderHairline,
+                width: AppBorder.hairline,
+              ),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? .28 : .12),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-            ],
           ),
-          child: Row(
-            children: [
-              _BottomNavItem(
-                icon: Icons.home_outlined,
-                activeIcon: Icons.home_rounded,
-                label: '首页',
-                selected: widget.currentIndex == 0,
-                onTap: _handleHomeTap,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: bottomInset),
+            child: SizedBox(
+              height: 54,
+              child: Row(
+                children: [
+                  _NeteaseTabItem(
+                    icon: Icons.album_outlined,
+                    activeIcon: Icons.album_rounded,
+                    label: '发现',
+                    selected: widget.shellIndex == 1,
+                    onTap: () => _handleTabTap(1),
+                  ),
+                  _NeteaseTabItem(
+                    icon: Icons.leaderboard_outlined,
+                    activeIcon: Icons.leaderboard_rounded,
+                    label: '排行',
+                    selected: widget.shellIndex == 2,
+                    onTap: () => _handleTabTap(2),
+                  ),
+                  _NeteaseTabItem(
+                    icon: Icons.podcasts_outlined,
+                    activeIcon: Icons.podcasts_rounded,
+                    label: '漫游',
+                    selected: widget.shellIndex == 3,
+                    onTap: () => _handleTabTap(3),
+                  ),
+                  _NeteaseTabItem(
+                    icon: Icons.person_outline_rounded,
+                    activeIcon: Icons.person_rounded,
+                    label: '我的',
+                    selected: widget.shellIndex == 0,
+                    onTap: () => _handleTabTap(0),
+                  ),
+                ],
               ),
-              _CenterDisc(player: widget.player, auth: widget.auth),
-              _BottomNavItem(
-                icon: Icons.person_outline_rounded,
-                activeIcon: Icons.person_rounded,
-                label: '我的',
-                selected: widget.currentIndex == 1,
-                onTap: _handleLibraryTap,
-              ),
-            ],
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 }
 
-class _BottomNavItem extends StatelessWidget {
-  const _BottomNavItem({
+class _NeteaseTabItem extends StatelessWidget {
+  const _NeteaseTabItem({
     required this.icon,
     required this.activeIcon,
     required this.label,
@@ -650,28 +702,37 @@ class _BottomNavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final palette = context.ncPalette;
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(24),
-        splashColor: colorScheme.primary.withValues(alpha: .10),
+        splashColor: palette.accentSoft,
         highlightColor: Colors.transparent,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              selected ? activeIcon : icon,
-              size: 24,
-              color: selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: selected ? palette.accent : Colors.transparent,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                selected ? activeIcon : icon,
+                size: selected ? 18 : 22,
+                color: selected ? Colors.white : palette.textSecondary,
+              ),
             ),
             const SizedBox(height: 2),
             Text(
               label,
               style: TextStyle(
-                fontSize: 11,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+                fontSize: 10.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? palette.accent : palette.textSecondary,
               ),
             ),
           ],
@@ -705,6 +766,7 @@ class CenterDisc extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return GestureDetector(
       onTap: () => _openPlayer(context),
       onLongPress: () {
@@ -733,7 +795,8 @@ class CenterDisc extends StatelessWidget {
                 height: 52,
                 child: CircularProgressIndicator(
                   value: hasSong ? progress : 0,
-                  strokeWidth: 2.5,
+                  strokeWidth: 2.8,
+                  strokeCap: StrokeCap.round,
                   backgroundColor:
                       colorScheme.outlineVariant.withValues(alpha: .35),
                   valueColor:
@@ -756,11 +819,18 @@ class CenterDisc extends StatelessWidget {
                   height: 42,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white.withValues(alpha: .9), width: 1.5),
+                    border: Border.all(
+                      color: hasSong && player.isPlaying
+                          ? colorScheme.primary.withValues(alpha: .85)
+                          : (isDark ? Colors.white.withValues(alpha: .7) : Colors.white),
+                      width: 1.5,
+                    ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: .15),
-                        blurRadius: 6,
+                        color: hasSong && player.isPlaying
+                            ? colorScheme.primary.withValues(alpha: .3)
+                            : Colors.black.withValues(alpha: .2),
+                        blurRadius: hasSong && player.isPlaying ? 8 : 5,
                         offset: const Offset(0, 2),
                       ),
                     ],
@@ -798,8 +868,6 @@ class CenterDisc extends StatelessWidget {
     );
   }
 }
-
-typedef _CenterDisc = CenterDisc;
 
 /// 在已有 [TextScaler] 基础上再乘固定倍数（Flutter 内置 TextScaler 无 `*` 运算符）。
 class _RelativeTextScaler extends TextScaler {

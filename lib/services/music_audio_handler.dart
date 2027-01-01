@@ -42,11 +42,17 @@ bool _isNeteaseHost(Uri uri) {
 /// 让旧 load 的请求吃到新歌字节（时长/元数据与实际音频不一致，甚至
 /// 标题 A 播出 B 的声音）。按 seq 隔离后每个请求拿到的是它自己的目标。
 class _ProxyRoute {
-  _ProxyRoute({this.url, this.localPath})
-      : assert((url != null) != (localPath != null), 'url 与 localPath 二选一');
+  _ProxyRoute({
+    this.url,
+    this.localPath,
+    this.headers,
+    this.allowSelfSignedCert = false,
+  }) : assert((url != null) != (localPath != null), 'url 与 localPath 二选一');
 
   final String? url;
   final String? localPath;
+  final Map<String, String>? headers;
+  final bool allowSelfSignedCert;
 }
 
 /// 车机与手机通知渠道解析（车机使用专属静默渠道防弹窗，手机使用标准媒体渠道支持灵动岛与锁屏控制）。
@@ -162,6 +168,10 @@ class MusicAudioHandler extends BaseAudioHandler
   Future<HttpServer>? _binding;
   final Map<int, _ProxyRoute> _proxyRoutes = {};
   int _loadSeq = 0;
+  String? _lastBroadcastMediaKey;
+  bool _hasLoadedEngineOnce = false;
+  bool _needsAndroidFadeIn = false;
+  double _androidFadeTargetVolume = 1.0;
 
   void attachTransportControls({
     required Future<void> Function() onNext,
@@ -300,6 +310,21 @@ class MusicAudioHandler extends BaseAudioHandler
     required String url,
     required List<Song> queueSongs,
     required int queueIndex,
+  }) =>
+      loadSongWithHeaders(
+        song: song,
+        url: url,
+        queueSongs: queueSongs,
+        queueIndex: queueIndex,
+      );
+
+  Future<void> loadSongWithHeaders({
+    required Song song,
+    required String url,
+    required List<Song> queueSongs,
+    required int queueIndex,
+    Map<String, String>? headers,
+    bool allowSelfSignedCert = false,
   }) async {
     _hasLoadedMedia = true;
     _queueIndex = queueIndex < 0 ? 0 : queueIndex;
@@ -309,11 +334,16 @@ class MusicAudioHandler extends BaseAudioHandler
     if (items.isNotEmpty) {
       queue.add(items);
     }
+    _lastBroadcastMediaKey = '${currentItem.id}|${currentItem.artUri}';
     mediaItem.add(currentItem);
 
     // 本地文件与远端 URL 统一经代理（Range/UA 处理一致），
     // 路由按 seq 注册见 [_loadViaProxy]。
-    await _loadViaProxy(url);
+    await _loadViaProxy(
+      url,
+      headers: headers,
+      allowSelfSignedCert: allowSelfSignedCert,
+    );
   }
 
   Future<void> _ensureProxy() async {
@@ -362,11 +392,19 @@ class MusicAudioHandler extends BaseAudioHandler
       return;
     }
     final client = HttpClient();
+    if (route.allowSelfSignedCert) {
+      client.badCertificateCallback = (cert, host, port) => true;
+    }
     try {
       client.connectionTimeout = const Duration(seconds: 10);
       final targetUri = Uri.parse(target);
       final upstream = await client.openUrl(req.method, targetUri);
       upstream.headers.set(HttpHeaders.userAgentHeader, _kgUserAgent);
+      if (route.headers != null) {
+        route.headers!.forEach((name, value) {
+          upstream.headers.set(name, value);
+        });
+      }
       // 网易云外链（music.163.com / *.music.126.net）校验 Referer：
       // 只带 UA 不带 Referer 时部分 CDN 节点直接 403。酷狗 CDN 不吃
       // Referer，保持原样不动。
@@ -515,11 +553,19 @@ class MusicAudioHandler extends BaseAudioHandler
     }
   }
 
-  Future<void> _loadViaProxy(String url) async {
+  Future<void> _loadViaProxy(
+    String url, {
+    Map<String, String>? headers,
+    bool allowSelfSignedCert = false,
+  }) async {
     await _ensureProxy();
     final seq = ++_loadSeq;
     _proxyRoutes[seq] = url.startsWith('http://') || url.startsWith('https://')
-        ? _ProxyRoute(url: url)
+        ? _ProxyRoute(
+            url: url,
+            headers: headers,
+            allowSelfSignedCert: allowSelfSignedCert,
+          )
         : _ProxyRoute(localPath: url);
     // 只保留最近几个路由：后端换源后的旧请求应尽快失效，
     // 同时给在途的延迟 Range 补发留足窗口。
@@ -561,12 +607,54 @@ class MusicAudioHandler extends BaseAudioHandler
 
   Future<void> _performEngineLoad(int seq, String proxyUrl) async {
     if (seq != _loadSeq) return; // 已被更新的加载取代，跳过
+    if (!kIsWeb && Platform.isAndroid) {
+      // Android 防爆音换源：热切不同采样率/编码（如 44.1kHz MP3 ⇄ 48/96kHz FLAC）前，
+      // 先将引擎音量置 0 并在静音态下确保旧 AudioTrack 暂停排空，防止环形缓冲区残留帧
+      // 在非过零点被硬切断或以新采样率扫出“刺啦”撕裂声。
+      final curVol = audioPlayer.volume;
+      if (curVol > 0.001) {
+        _androidFadeTargetVolume = curVol;
+      }
+      if (_hasLoadedEngineOnce) {
+        try {
+          await audioPlayer.setVolume(0.0);
+          if (audioPlayer.playing) {
+            await audioPlayer.pause().timeout(
+              const Duration(milliseconds: 120),
+              onTimeout: () {},
+            );
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 16));
+        } catch (_) {}
+        if (seq != _loadSeq) return;
+        _needsAndroidFadeIn = true;
+      }
+    }
     await audioPlayer.setUrl(proxyUrl).timeout(
       const Duration(seconds: 15),
       onTimeout: () {
         throw Exception('音频加载超时，请检查网络后重试');
       },
     );
+    _hasLoadedEngineOnce = true;
+  }
+
+  Future<void> _runAndroidMicroFadeIn(int expectedSeq, double targetVol) async {
+    final safeTarget = targetVol.clamp(0.0, 1.0);
+    const steps = [0.25, 0.62, 1.0];
+    for (final factor in steps) {
+      await Future<void>.delayed(const Duration(milliseconds: 22));
+      if (expectedSeq != _loadSeq || !audioPlayer.playing) return;
+      // 若期间外部（如响度渐变或用户拖音量条）已显式写入了更高的非零音量，尊重外部设定
+      if (factor == steps.first && audioPlayer.volume > 0.01) {
+        return;
+      }
+      try {
+        await audioPlayer.setVolume((safeTarget * factor).clamp(0.0, 1.0));
+      } catch (_) {
+        return;
+      }
+    }
   }
 
   @override
@@ -583,13 +671,22 @@ class MusicAudioHandler extends BaseAudioHandler
     _queueIndex = queueIndex < 0 ? 0 : queueIndex;
     queue.add(_buildSystemQueue(queueSongs, _queueIndex));
     if (currentSong != null) {
-      mediaItem.add(_mediaItemFor(currentSong, includeArt: true));
+      final item = _mediaItemFor(currentSong, includeArt: true);
+      final key = '${item.id}|${item.artUri}';
+      // 后台静默扩充队列（如 FM 漫游补池）且当前曲目元数据未变时，
+      // 不重复推送 mediaItem，避免新歌起播首秒频繁重建 Android MediaSession 与通知栏。
+      if (key != _lastBroadcastMediaKey) {
+        _lastBroadcastMediaKey = key;
+        mediaItem.add(item);
+      }
     }
   }
 
   /// 当歌曲元数据（例如补全封面）更新时，刷新系统媒体项（通知栏/锁屏）。
   void updateCurrentSong(Song song) {
-    mediaItem.add(_mediaItemFor(song, includeArt: true));
+    final item = _mediaItemFor(song, includeArt: true);
+    _lastBroadcastMediaKey = '${item.id}|${item.artUri}';
+    mediaItem.add(item);
   }
 
   @override
@@ -617,6 +714,18 @@ class MusicAudioHandler extends BaseAudioHandler
       } catch (e) {
         debugPrint('[AudioHandler][ERROR] 曲末重播复位失败: $e');
       }
+    }
+    final shouldFadeIn = !kIsWeb && Platform.isAndroid && _needsAndroidFadeIn;
+    if (shouldFadeIn) {
+      _needsAndroidFadeIn = false;
+      final fadeSeq = _loadSeq;
+      final target = _androidFadeTargetVolume;
+      // 注意：Android just_audio.play() 的 Future 会挂到曲末才完成，
+      // 因此 66ms 微淡入必须在发起 play() 的同时并行执行，屏蔽起播首帧瞬态毛刺。
+      final playFuture = audioPlayer.play();
+      unawaited(_runAndroidMicroFadeIn(fadeSeq, target));
+      await playFuture;
+      return;
     }
     await audioPlayer.play();
   }

@@ -7,10 +7,12 @@ import '../../config/app_config.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/mv_player_controller.dart';
 import '../../controllers/player_controller.dart';
+import '../../controllers/webdav_controller.dart';
 import '../../core/pinyin_utils.dart';
 import '../../models/music_models.dart';
 import '../../services/cache_service.dart';
 import '../../services/music_api.dart';
+import '../../services/song_cover_service.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/app_search_field.dart';
 import '../widgets/app_song_row.dart';
@@ -25,6 +27,7 @@ import '../widgets/toast.dart';
 import '../adaptive_layout.dart';
 import '../design_tokens.dart';
 import '../form_factor.dart';
+import '../netease_theme_extension.dart';
 import '../player/song_tap_handler.dart';
 import 'artist_detail_page.dart';
 
@@ -52,17 +55,22 @@ class PlaylistDetailPage extends StatefulWidget {
 }
 
 class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
+  WebDavController? get _webDav {
+    try {
+      return widget.player.webDavController;
+    } catch (_) {
+      return null;
+    }
+  }
   static const _pageSize = 50;
 
-  /// 参考主流音乐 App 的歌单头：进入时居中大封面（图2），上滑时列表
-  /// 圆角面板上移覆盖（图3），置顶后仅留标题+粘性歌曲操作条（图4）。
-  /// 桌面端用紧凑横排头（仿 QQ 音乐 PC：封面左、信息右），高度减半。
-  static const _heroExpandedHeightMobile = 412.0;
-  static const _heroExpandedHeightDesktop = 236.0;
-  static const _stickyHeaderHeight = 68.0;
+  /// 网易云经典紧凑左图右文歌单头：首屏即可直见前几首歌曲。
+  static const _heroExpandedHeightMobile = 264.0;
+  static const _heroExpandedHeightDesktop = 228.0;
+  static const _stickyHeaderHeight = 64.0;
 
-  /// MiniPlayer 悬浮条总高（64 内容 + 2 进度条），定位按钮悬浮其上方。
-  static const _miniPlayerExtent = 66.0;
+  /// 吸底黑胶 MiniPlayer 总高（56dp），定位按钮悬浮其上方。
+  static const _miniPlayerExtent = 56.0;
 
   double get _heroExpandedHeight =>
       isDesktopFormFactor ? _heroExpandedHeightDesktop : _heroExpandedHeightMobile;
@@ -211,6 +219,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
 
   bool get _isAlbum => widget.playlist.isCollectedAlbum;
   bool get _isDailyRecommend => widget.playlist.id == 'daily_recommend';
+  bool get _isWebDav => widget.playlist.id.startsWith('webdav:');
 
   @override
   void initState() {
@@ -219,6 +228,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
     if (widget.playlist.isLikedPlaylist) {
       widget.auth.addListener(_onLikedChanged);
     }
+    _webDav?.addListener(_onWebDavChanged);
     _loadInitial();
   }
 
@@ -238,6 +248,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
     if (widget.playlist.isLikedPlaylist) {
       widget.auth.removeListener(_onLikedChanged);
     }
+    _webDav?.removeListener(_onWebDavChanged);
     _scrollController
       ..removeListener(_maybeLoadMore)
       ..dispose();
@@ -247,10 +258,80 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
     super.dispose();
   }
 
+  void _mergeWebDavLikedSongs(List<Song> targetList) {
+    if (!widget.playlist.isLikedPlaylist) return;
+    final webDav = _webDav;
+    if (webDav == null) return;
+    final webDavLiked = webDav.likedSongs;
+    if (webDavLiked.isEmpty) return;
+
+    final existingKeys =
+        targetList.map(_songKey).where((k) => k.isNotEmpty).toSet();
+    final toAdd = <Song>[];
+    for (final song in webDavLiked) {
+      final key = _songKey(song);
+      if (key.isNotEmpty && !existingKeys.contains(key)) {
+        toAdd.add(song);
+        existingKeys.add(key);
+      }
+    }
+    if (toAdd.isNotEmpty) {
+      targetList.insertAll(0, toAdd);
+      SongCoverService.instance.resolveBatch(
+        toAdd,
+        webDavConfig: webDav.config,
+      );
+    }
+  }
+
+  void _onWebDavChanged() {
+    if (!mounted || _disposed) return;
+    final webDav = _webDav;
+    if (webDav == null) return;
+
+    var changed = false;
+
+    // 若是我喜欢歌单，同步移除已被 WebDAV 清理或不再收藏的失效歌曲
+    if (widget.playlist.isLikedPlaylist) {
+      final beforeCount = _songs.length;
+      _songs.removeWhere(
+        (song) => song.source == SongSource.webdav && !webDav.isLiked(song),
+      );
+      if (_songs.length != beforeCount) {
+        changed = true;
+      }
+    }
+
+    for (var i = 0; i < _songs.length; i++) {
+      final song = _songs[i];
+      if (song.source == SongSource.webdav) {
+        final resolved = webDav.getResolvedCover(song.hash);
+        if (resolved != null && resolved.isNotEmpty && song.coverUrl != resolved) {
+          _songs[i] = song.copyWith(coverUrl: resolved);
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      if (_info != null && (_info!.coverUrl == null || _info!.coverUrl!.isEmpty)) {
+        final firstWithCover = _songs
+            .where((s) => s.coverUrl != null && s.coverUrl!.isNotEmpty)
+            .firstOrNull;
+        if (firstWithCover != null) {
+          _info = _info!.copyWith(coverUrl: firstWithCover.coverUrl);
+        }
+      }
+      setState(() {});
+    }
+  }
+
   void _onLikedChanged() {
     if (!mounted) return;
     final before = _songs.length;
     _songs.removeWhere((song) => !widget.auth.isLiked(song));
+    if (widget.playlist.isLikedPlaylist) {
+      _mergeWebDavLikedSongs(_songs);
+    }
     if (_songs.length != before) {
       setState(() {});
     }
@@ -332,7 +413,12 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
   /// 不碰 guard flag（flag 已由新代际接管，见 [_releaseAllSongsFlags]）。
   /// 不改变触发时机与队列扩展逻辑（上滑仍分页，计数口径不变）。
   Future<void> _loadAllSongs({bool silent = false}) async {
-    if (_isLoadingAllSongs || _isExpandingQueue || _allSongsLoaded) return;
+    if (_isLoadingAllSongs ||
+        _isExpandingQueue ||
+        _allSongsLoaded ||
+        widget.playlist.id.startsWith('webdav:')) {
+      return;
+    }
     if (_disposed) return;
     final gen = _loadGeneration;
     if (silent) {
@@ -361,8 +447,15 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
       if (_disposed || gen != _loadGeneration) return;
 
       List<Song> allSongs;
-      // 过期视为未命中，走网络重新拉全量，避免全量缓存永不失效。
-      if (fullCached != null && !fullCached.isStale) {
+      final cachedList = (fullCached?.data['songs'] as List? ?? const []);
+      final totalSongsExpected =
+          _info?.songCount ?? widget.playlist.songCount ?? 0;
+      // 若缓存条数明显少于标称总数（如旧版本过滤下架歌曲残存的 805 首），判定缓存不完整，重新拉取全量
+      final isCacheIncomplete =
+          totalSongsExpected > 0 && cachedList.length < totalSongsExpected;
+
+      // 过期或条数不完整视为未命中，走网络重新拉全量，避免旧残缺缓存永不刷新。
+      if (fullCached != null && !fullCached.isStale && !isCacheIncomplete) {
         // 分片解析：大单 fromCache 同步循环每片让出一帧，避免卡顿；
         // 中途代际变化直接放弃。
         final raw =
@@ -424,6 +517,9 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
           if (key.isEmpty || existingKeys.contains(key)) continue;
           _songs.add(song);
           existingKeys.add(key);
+        }
+        if (widget.playlist.isLikedPlaylist) {
+          _mergeWebDavLikedSongs(_songs);
         }
         _allSongsLoaded = true;
         _hasMore = false;
@@ -488,6 +584,31 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
       _info = null;
       _songs.clear();
     });
+
+    if (widget.playlist.id.startsWith('webdav:')) {
+      final folderPath = widget.playlist.id.substring('webdav:'.length);
+      final webDav = _webDav;
+      final found = webDav?.playlists
+          .where((p) => p.folderPath == folderPath)
+          .firstOrNull;
+      final songs = found?.songs ?? const <Song>[];
+      setState(() {
+        _info = widget.playlist.copyWith(
+          songCount: songs.length,
+          coverUrl: songs.isNotEmpty ? songs.first.coverUrl : null,
+        );
+        _songs
+          ..clear()
+          ..addAll(songs);
+        _isInitialLoading = false;
+        _allSongsLoaded = true;
+        _hasMore = false;
+      });
+      if (found != null) {
+        webDav?.prefetchFolderCovers(found);
+      }
+      return;
+    }
 
     if (_isDailyRecommend) {
       if (widget.initialSongs != null && widget.initialSongs!.isNotEmpty && _songs.isEmpty) {
@@ -570,6 +691,9 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
               .map(Song.fromCache)
               .toList(),
         );
+        if (widget.playlist.isLikedPlaylist) {
+          _mergeWebDavLikedSongs(_songs);
+        }
         _isInitialLoading = false;
         // 基础缓存只存第 1 页（pageSize 50）：网络降级失败时，滚动
         // 加载才能从第 2 页续传，否则会重复拉第 1 页造成列表重复。
@@ -596,6 +720,9 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
             _songs
               ..clear()
               ..addAll(songs);
+          }
+          if (widget.playlist.isLikedPlaylist) {
+            _mergeWebDavLikedSongs(_songs);
           }
           _nextPage = 2;
           _hasMore =
@@ -637,6 +764,9 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
             _songs
               ..clear()
               ..addAll(songs);
+          }
+          if (widget.playlist.isLikedPlaylist) {
+            _mergeWebDavLikedSongs(_songs);
           }
           _nextPage = 2;
           _hasMore =
@@ -944,10 +1074,13 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
     return widget.auth.findUserPlaylist(_currentPlaylist) ?? _currentPlaylist;
   }
 
-  bool get _isInLibrary => widget.auth.isPlaylistInLibrary(_currentPlaylist);
+  bool get _isInLibrary =>
+      _isWebDav || widget.auth.isPlaylistInLibrary(_currentPlaylist);
 
   /// 优先用库列表里的歌单元数据判断，避免详情接口字段不全导致无法删歌。
-  bool get _canEdit => widget.auth.canEditPlaylist(_libraryPlaylist);
+  /// WebDAV 映射歌单为服务器实际文件，不可从应用内单曲删除。
+  bool get _canEdit =>
+      !_isWebDav && widget.auth.canEditPlaylist(_libraryPlaylist);
 
   String _songKey(Song song) => song.hash.isNotEmpty ? song.hash : song.id;
 
@@ -1391,7 +1524,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
         ),
       ),
     );
-    if (!_isAlbum && !_isInLibrary) {
+    if (!_isAlbum && !_isInLibrary && !_isWebDav) {
       options.add(
         _ActionOption(
           icon: Icons.bookmark_add_outlined,
@@ -1402,7 +1535,8 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
     }
     if (_isInLibrary &&
         !_libraryPlaylist.isLikedPlaylist &&
-        !_libraryPlaylist.isSystemDefaultCollect) {
+        !_libraryPlaylist.isSystemDefaultCollect &&
+        !_isWebDav) {
       final isAlbum = _libraryPlaylist.isCollectedAlbum;
       final isCreated = _libraryPlaylist.isCreatedPlaylist;
       options.add(
@@ -1417,6 +1551,66 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
               : '取消收藏',
           danger: isCreated,
           onTap: _deleteOrUncollectPlaylist,
+        ),
+      );
+    }
+    if (_isWebDav) {
+      options.add(
+        _ActionOption(
+          icon: Icons.favorite_rounded,
+          title: '将本文件夹全部歌曲加入“我喜欢”',
+          onTap: () async {
+            final webdav = _webDav;
+            if (webdav != null && _songs.isNotEmpty) {
+              await webdav.addLikedSongs(_songs);
+              for (final s in _songs) {
+                if (!widget.auth.isLiked(s)) {
+                  await widget.auth.toggleLike(s);
+                }
+              }
+              Toast.success('已将 ${_songs.length} 首 WebDAV 歌曲加入“我喜欢”');
+              if (mounted) setState(() {});
+            }
+          },
+        ),
+      );
+      options.add(
+        _ActionOption(
+          icon: Icons.sync_rounded,
+          title: '重新同步此文件夹',
+          onTap: () async {
+            final webdav = _webDav;
+            if (webdav != null) {
+              Toast.show('正在同步 WebDAV...');
+              await webdav.sync();
+              final folderPath = widget.playlist.id.substring('webdav:'.length);
+              final found = webdav.playlists
+                  .where((p) => p.folderPath == folderPath)
+                  .firstOrNull;
+              if (mounted && found != null) {
+                setState(() {
+                  _songs
+                    ..clear()
+                    ..addAll(found.songs);
+                  _info = widget.playlist.copyWith(
+                    songCount: found.songs.length,
+                    coverUrl: found.songs.isNotEmpty ? found.songs.first.coverUrl : null,
+                  );
+                });
+                Toast.show('WebDAV 歌单已更新');
+              }
+            }
+          },
+        ),
+      );
+    }
+    if (_libraryPlaylist.isLikedPlaylist &&
+        _webDav?.isConfigured == true) {
+      options.add(
+        _ActionOption(
+          icon: Icons.cloud_sync_outlined,
+          title: '关联 / 管理 WebDAV 音乐',
+          onTap: () => _showWebDavImportSheet(),
         ),
       );
     }
@@ -1465,6 +1659,36 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
               ],
             ),
           ),
+        );
+      },
+    );
+  }
+
+  /// 显示 WebDAV 云端歌曲管理与关联弹窗（支持一键把 WebDAV 音乐加入收藏）
+  void _showWebDavImportSheet() {
+    final webDav = _webDav;
+    if (webDav == null) return;
+    if (webDav.allSongs.isEmpty) {
+      Toast.show('WebDAV 曲库尚未扫描到歌曲，请先在“我的-WebDAV”中同步');
+      return;
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      builder: (sheetContext) {
+        return _WebDavImportModalSheet(
+          webDav: webDav,
+          auth: widget.auth,
+          onChanged: () {
+            if (mounted) {
+              setState(() {
+                _mergeWebDavLikedSongs(_songs);
+              });
+            }
+          },
         );
       },
     );
@@ -1545,11 +1769,18 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
     final totalCount = (!_hasMore || _allSongsLoaded)
         ? _songs.length
         : (_info?.songCount ?? _songs.length);
+    final webdavLikedCount = widget.playlist.isLikedPlaylist
+        ? (_webDav?.likedSongs.length ?? 0)
+        : 0;
     final stickyTitle = _searchQuery.isNotEmpty
         ? '搜索结果 · ${_filteredSongs.length} 首'
         : _allSongsLoaded || !_hasMore
-            ? '${_songs.length} 首歌曲'
-            : '共 $totalCount 首 · 已加载 ${_songs.length} 首';
+            ? (webdavLikedCount > 0
+                ? '${_songs.length} 首歌曲 (含 WebDAV $webdavLikedCount 首)'
+                : '${_songs.length} 首歌曲')
+            : (webdavLikedCount > 0
+                ? '共 $totalCount 首 · 已加载 ${_songs.length} 首 (含 WebDAV)'
+                : '共 $totalCount 首 · 已加载 ${_songs.length} 首');
     final stickySubtitle = _isLoadingAllSongs
         ? '正在加载全部歌曲…'
         : _searchQuery.isNotEmpty
@@ -1577,9 +1808,18 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
               // 上游 flutter/flutter#190357 / #192180 未修复，详见 main.dart。
               ExcludeSemantics(
                 excluding: isDesktopPlatform,
-                child: CustomScrollView(
-                  controller: _scrollController,
-                  slivers: [
+                child: RefreshIndicator(
+                  onRefresh: () async {
+                    final fullCacheKey = _isAlbum
+                        ? 'cache_album_${widget.playlist.albumId ?? widget.playlist.id}$_fullSongsCacheSuffix'
+                        : 'cache_playlist_${widget.playlist.id}$_fullSongsCacheSuffix';
+                    await _cache.remove(fullCacheKey);
+                    await _loadInitial();
+                  },
+                  child: CustomScrollView(
+                    controller: _scrollController,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
                     SliverAppBar(
                       pinned: true,
                       stretch: !_isSearching,
@@ -1675,7 +1915,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
                                 info: _info ?? widget.playlist,
                                 isInLibrary: _isInLibrary,
                                 showCollect:
-                                    !_isAlbum && !_isDailyRecommend,
+                                    !_isAlbum && !_isDailyRecommend && !_isWebDav,
                                 mutating: _isMutating,
                                 downloading: _isBatchDownloading,
                                 downloadAvailable: widget
@@ -1919,6 +2159,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
                                       ? _locateRowKey
                                       : null,
                                   song: song,
+                                  index: index + 1,
                                   player: widget.player,
                                   canDelete: _canEdit,
                                   selecting: _isSelecting,
@@ -1977,6 +2218,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
                   ],
                 ),
               ),
+            ),
               if (_isSelecting)
                 Positioned(
                   left: 16,
@@ -2001,21 +2243,15 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage> {
                 Positioned(
                   left: 0,
                   right: 0,
-                  bottom: bottomInset + 10,
+                  bottom: 0,
                   child: MiniPlayerSlot(player: widget.player, auth: widget.auth),
                 ),
-              // 右下角手动定位按钮：进入页面不再自动滚动，由用户点击定位。
-              // 多选模式下隐藏（给多选底栏让位）；显隐用 AnimatedBuilder 只
-              // 重建按钮子树，响应切歌，不 setState 整页。
-              // bottom 在 MiniPlayer 顶边之上再留 8px 间隙，避免按钮阴影
-              // 贴住迷你播放条；桌面形态没有迷你播放条（内容区底部已有
-              // DesktopPlayerBar），贴底留常规边距即可。
               if (!_isSelecting)
                 Positioned(
                   right: isDesktopFormFactor ? 24.0 : 16.0,
                   bottom: isDesktopFormFactor
                       ? bottomInset + 16
-                      : bottomInset + _miniPlayerExtent + 10 + 8,
+                      : bottomInset + _miniPlayerExtent + 14,
                   child: AnimatedBuilder(
                     animation: widget.player,
                     builder: (context, _) {
@@ -2536,120 +2772,140 @@ class _HeroHeader extends StatelessWidget {
       );
     }
 
+    final palette = context.ncPalette;
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: isDark
-              ? const [Color(0xFF1B2E49), Color(0xFF0D121E), Color(0xFF06070A)]
-              : const [Color(0xFFD3E8FF), Color(0xFFEDF4FF), Color(0xFFFFFFFF)],
-          stops: isDark ? const [0, 0.55, 1] : const [0, 0.62, 1],
+          colors: [
+            palette.bgSidebar,
+            palette.bgSurface,
+          ],
+        ),
+        border: Border(
+          bottom: BorderSide(
+            color: palette.borderHairline,
+            width: AppBorder.hairline,
+          ),
         ),
       ),
       child: SafeArea(
         bottom: false,
         child: Padding(
-          // 顶部避开 pinned AppBar 的 toolbar（状态栏已由 SafeArea 处理）；
-          // 内容总高需收敛在 expandedHeight 内，避免小屏溢出裁剪操作行。
-          padding: const EdgeInsets.fromLTRB(24, kToolbarHeight + 2, 24, 14),
+          padding: const EdgeInsets.fromLTRB(18, kToolbarHeight + 6, 18, 14),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(26),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? .35 : .18),
-                      blurRadius: 22,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: Artwork(
-                  url: info.coverUrl,
-                  size: 132,
-                  borderRadius: 26,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                info.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      height: 1.2,
-                      letterSpacing: -0.3,
-                    ),
-              ),
-              const SizedBox(height: 4),
-              if (info.subtitle?.trim().isNotEmpty == true)
-                Text(
-                  info.subtitle!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12.5,
-                      ),
-                ),
-              const SizedBox(height: 6),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: colorScheme.primary.withValues(
-                    alpha: isDark ? .20 : .10,
-                  ),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  _detailMeta(info),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colorScheme.primary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11.5,
-                      ),
-                ),
-              ),
-              const SizedBox(height: 12),
               Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  _HeroCircleAction(
-                    icon: Icons.share_rounded,
-                    label: '分享',
-                    onTap: onShare,
+                  Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppRadius.coverCard),
+                      border: Border.all(
+                        color: palette.borderHairline,
+                        width: AppBorder.hairline,
+                      ),
+                    ),
+                    child: Artwork(
+                      url: info.coverUrl,
+                      size: 108,
+                      borderRadius: AppRadius.coverCard,
+                    ),
+                  ),
+                  const SizedBox(width: 15),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          info.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontSize: 17.5,
+                                fontWeight: FontWeight.w700,
+                                height: 1.25,
+                                color: palette.textPrimary,
+                              ),
+                        ),
+                        if (info.subtitle?.trim().isNotEmpty == true) ...[
+                          const SizedBox(height: 5),
+                          Text(
+                            info.subtitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: palette.textSecondary,
+                                  fontSize: 12.5,
+                                ),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.accentSoft,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            _detailMeta(info),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.tabular(
+                              TextStyle(
+                                color: palette.accent,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _HeroPillAction(
+                      icon: Icons.share_outlined,
+                      label: '分享',
+                      onTap: onShare,
+                    ),
                   ),
                   if (showCollect) ...[
-                    const SizedBox(width: 24),
-                    _HeroCircleAction(
-                      icon: isInLibrary
-                          ? Icons.bookmark_added_rounded
-                          : Icons.bookmark_add_outlined,
-                      label: mutating
-                          ? '请稍候'
-                          : (isInLibrary ? '已收藏' : '收藏'),
-                      onTap: isInLibrary ? onMore : onCollect,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _HeroPillAction(
+                        icon: isInLibrary
+                            ? Icons.bookmark_added_rounded
+                            : Icons.bookmark_add_outlined,
+                        label: mutating
+                            ? '请稍候'
+                            : (isInLibrary ? '已收藏' : '收藏'),
+                        onTap: isInLibrary ? onMore : onCollect,
+                      ),
                     ),
                   ],
-                  const SizedBox(width: 24),
-                  _HeroCircleAction(
-                    icon: downloading
-                        ? Icons.downloading_rounded
-                        : Icons.download_rounded,
-                    label: downloading ? '下载中' : '下载',
-                    onTap: downloadAvailable && !downloading
-                        ? onDownloadAll
-                        : null,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _HeroPillAction(
+                      icon: downloading
+                          ? Icons.downloading_rounded
+                          : Icons.download_outlined,
+                      label: downloading ? '下载中' : '下载',
+                      onTap: downloadAvailable && !downloading
+                          ? onDownloadAll
+                          : null,
+                    ),
                   ),
                 ],
               ),
@@ -2661,69 +2917,7 @@ class _HeroHeader extends StatelessWidget {
   }
 }
 
-/// Hero 区圆形幽灵按钮：图标圆底 + 下方文字，与参考图的分享/下载一致，
-/// 不再用顶栏小图标挤占标题空间。
-class _HeroCircleAction extends StatelessWidget {
-  const _HeroCircleAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final enabled = onTap != null;
-    final fg = enabled
-        ? colorScheme.onSurface
-        : colorScheme.onSurface.withValues(alpha: .38);
-
-    return Opacity(
-      opacity: enabled ? 1 : .55,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Material(
-            color: isDark
-                ? Colors.white.withValues(alpha: .10)
-                : Colors.white.withValues(alpha: .78),
-            shape: const CircleBorder(),
-            elevation: 0,
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onTap,
-              mouseCursor: enabled
-                  ? SystemMouseCursors.click
-                  : SystemMouseCursors.basic,
-              child: Padding(
-                padding: const EdgeInsets.all(11),
-                child: Icon(icon, size: 22, color: fg),
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: enabled
-                      ? colorScheme.onSurfaceVariant
-                      : colorScheme.onSurfaceVariant.withValues(alpha: .5),
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12,
-                ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Hero 区胶囊操作按钮（桌面紧凑头专用）：图标 + 文字横排一颗胶囊，
+/// Hero 区胶囊操作按钮：图标 + 文字横排一颗胶囊，
 /// 比圆形双行按钮更省纵向空间。
 class _HeroPillAction extends StatelessWidget {
   const _HeroPillAction({
@@ -3323,6 +3517,7 @@ class _SongRow extends StatelessWidget {
   const _SongRow({
     super.key,
     required this.song,
+    this.index,
     required this.player,
     required this.canDelete,
     required this.selecting,
@@ -3334,6 +3529,7 @@ class _SongRow extends StatelessWidget {
   });
 
   final Song song;
+  final int? index;
   final PlayerController player;
   final bool canDelete;
   final bool selecting;
@@ -3347,6 +3543,7 @@ class _SongRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppSongRow(
       song: song,
+      index: selecting ? null : index,
       player: player,
       onTap: onTap,
       excludeSemantics: isDesktopPlatform,
@@ -3494,6 +3691,10 @@ class _SortOptionTile extends StatelessWidget {
 }
 
 String _detailMeta(PlaylistSummary info) {
+  if (info.id.startsWith('webdav:')) {
+    final count = info.songCount != null ? '${info.songCount} 首歌' : 'WebDAV 歌单';
+    return 'WebDAV 音源 · $count';
+  }
   if (info.isCollectedAlbum) {
     if (info.songCount != null) {
       return '${info.songCount} 首歌';
@@ -3518,4 +3719,240 @@ String _playCount(int? value) {
     return '${(value / 10000).toStringAsFixed(1)} 万次播放';
   }
   return '$value 次播放';
+}
+
+class _WebDavImportModalSheet extends StatefulWidget {
+  const _WebDavImportModalSheet({
+    required this.webDav,
+    required this.auth,
+    required this.onChanged,
+  });
+
+  final WebDavController webDav;
+  final AuthController auth;
+  final VoidCallback onChanged;
+
+  @override
+  State<_WebDavImportModalSheet> createState() =>
+      _WebDavImportModalSheetState();
+}
+
+class _WebDavImportModalSheetState extends State<_WebDavImportModalSheet> {
+  final _searchController = TextEditingController();
+  String _filter = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final allSongs = widget.webDav.allSongs;
+    final filtered = _filter.isEmpty
+        ? allSongs
+        : allSongs.where((s) {
+            final q = _filter.toLowerCase();
+            return s.title.toLowerCase().contains(q) ||
+                s.artist.toLowerCase().contains(q);
+          }).toList();
+
+    final likedCount = widget.webDav.likedSongs.length;
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.75,
+      minChildSize: 0.4,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (context, scrollController) {
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'WebDAV 音乐管理与收藏',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '共 ${allSongs.length} 首 · 已关联到“我喜欢” $likedCount 首',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      icon: const Icon(Icons.done_all_rounded, size: 18),
+                      label: const Text('全部加入我喜欢'),
+                      onPressed: allSongs.isEmpty
+                          ? null
+                          : () async {
+                              await widget.webDav.addLikedSongs(allSongs);
+                              for (final s in allSongs) {
+                                if (!widget.auth.isLiked(s)) {
+                                  await widget.auth.toggleLike(s);
+                                }
+                              }
+                              widget.onChanged();
+                              if (mounted) setState(() {});
+                              Toast.success('已将 ${allSongs.length} 首全部加入我喜欢');
+                            },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.playlist_remove_rounded, size: 18),
+                    label: const Text('全部取消'),
+                    onPressed: likedCount == 0
+                        ? null
+                        : () async {
+                            await widget.webDav
+                                .removeLikedSongs(widget.webDav.likedSongs);
+                            widget.onChanged();
+                            if (mounted) setState(() {});
+                            Toast.show('已清空 WebDAV 收藏');
+                          },
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: TextField(
+                controller: _searchController,
+                decoration: InputDecoration(
+                  hintText: '搜索 WebDAV 歌曲或歌手',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                  suffixIcon: _filter.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear_rounded, size: 18),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _filter = '');
+                          },
+                        )
+                      : null,
+                  filled: true,
+                  isDense: true,
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+                onChanged: (val) => setState(() => _filter = val.trim()),
+              ),
+            ),
+            Expanded(
+              child: filtered.isEmpty
+                  ? Center(
+                      child: Text(
+                        _filter.isEmpty
+                            ? 'WebDAV 暂无音频文件'
+                            : '未找到匹配“$_filter”的歌曲',
+                        style: TextStyle(color: colorScheme.outline),
+                      ),
+                    )
+                  : ListView.separated(
+                      controller: scrollController,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final song = filtered[index];
+                        final isLiked = widget.webDav.isLiked(song);
+                        return ListTile(
+                          dense: true,
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: 8),
+                          leading: Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: isLiked
+                                  ? Colors.redAccent.withValues(alpha: .12)
+                                  : colorScheme.surfaceContainerHighest,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.music_note_rounded,
+                              size: 18,
+                              color: isLiked
+                                  ? Colors.redAccent
+                                  : colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          title: Text(
+                            song.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight:
+                                  isLiked ? FontWeight.w700 : FontWeight.normal,
+                              color: isLiked
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurface,
+                            ),
+                          ),
+                          subtitle: Text(
+                            song.artist.isNotEmpty
+                                ? song.artist
+                                : 'WebDAV 本地音频',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          trailing: IconButton(
+                            icon: Icon(
+                              isLiked
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              color:
+                                  isLiked ? Colors.redAccent : colorScheme.outline,
+                            ),
+                            onPressed: () async {
+                              await widget.auth.toggleLike(song);
+                              widget.onChanged();
+                              if (mounted) setState(() {});
+                            },
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }

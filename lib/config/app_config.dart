@@ -2,7 +2,7 @@ class AppConfig {
   const AppConfig._();
 
   static const appName = '小橙子音乐';
-  static const appVersion = '2.0.5';
+  static const appVersion = '2.0.6';
 
   /// 版本码口径：major*1000000 + minor*1000 + patch（见 models/app_version.dart
   /// 的 semverToCode 与 docs/release-process.md）。2.0.4 → 2000004。

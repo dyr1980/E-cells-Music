@@ -17,6 +17,7 @@ import 'controllers/mv_player_controller.dart';
 import 'controllers/player_controller.dart';
 import 'controllers/local_music_controller.dart';
 import 'controllers/theme_controller.dart';
+import 'controllers/webdav_controller.dart';
 import 'core/api_client_interface.dart';
 import 'core/rust_api_client.dart';
 import 'services/app_log_service.dart';
@@ -30,6 +31,7 @@ import 'services/legacy_migration.dart';
 import 'services/music_audio_handler.dart';
 import 'services/music_api.dart';
 import 'services/network_monitor.dart';
+import 'services/song_cover_service.dart';
 import 'services/voice_search_service.dart';
 import 'models/music_models.dart';
 import 'ui/adaptive_layout.dart';
@@ -258,6 +260,7 @@ class _ShiyinAppState extends State<ShiyinApp> with WidgetsBindingObserver {
   late final PlayerController _player;
   late final ThemeController _theme;
   late final LocalMusicController _localMusic;
+  late final WebDavController _webDav;
   late final MvPlayerController _mvPlayer;
 
   /// 主窗标题随播放（仅桌面形态创建并绑定）。
@@ -309,13 +312,20 @@ class _ShiyinAppState extends State<ShiyinApp> with WidgetsBindingObserver {
     _cacheService = CacheService();
     _downloadService = DownloadService();
     _downloads = DownloadController(_downloadService, _api);
-    _auth = AuthController(_api, _cacheService);
     _localMusic = LocalMusicController();
+    _webDav = WebDavController();
+    _auth = AuthController(_api, _cacheService)..setWebDavController(_webDav);
     _player = PlayerController(_api, widget.audioHandler)
       ..downloadController = _downloads
       ..cacheService = _cacheService
       ..localMusic = _localMusic
+      ..webDavController = _webDav
       ..vipClaim = _auth.vipClaim;
+    SongCoverService.instance
+      ..setApi(_api)
+      ..setWebDavController(_webDav)
+      ..setLocalMusicController(_localMusic);
+    unawaited(SongCoverService.instance.init());
     // MV 播放系统（与歌曲播放器平行）。双向互斥：MV 起播暂停歌曲、
     // 歌曲起播暂停 MV——两侧各持一个回调钩子，晚绑定避免构造顺序依赖。
     _mvPlayer = MvPlayerController(_api);
@@ -453,6 +463,7 @@ class _ShiyinAppState extends State<ShiyinApp> with WidgetsBindingObserver {
     _player.dispose();
     _downloads.dispose();
     _localMusic.dispose();
+    _webDav.dispose();
     _downloadService.dispose();
     _client.close();
     super.dispose();
@@ -469,14 +480,18 @@ class _ShiyinAppState extends State<ShiyinApp> with WidgetsBindingObserver {
   /// 主窗原生擦除底色与当前主题页面底色保持一致。
   ///
   /// 取值与 AppTheme 的 scaffoldBackgroundColor（非透明背景分支）一致：
-  /// 深色 0xFF06070A / 浅色纯白。
+  /// 深色 0xFF161618 / 浅色 0xFFF5F5F7。
   void _syncWindowEraseBackground() {
-    final dark =
+    final dark = switch (_theme.themeMode) {
+      ThemeMode.dark => true,
+      ThemeMode.light => false,
+      ThemeMode.system =>
         WidgetsBinding.instance.platformDispatcher.platformBrightness ==
-        Brightness.dark;
+            Brightness.dark,
+    };
     unawaited(
       DesktopWindow.syncEraseBackground(
-        dark ? const Color(0xFF06070A) : Colors.white,
+        dark ? const Color(0xFF161618) : const Color(0xFFF5F5F7),
       ),
     );
   }
@@ -523,7 +538,7 @@ class _ShiyinAppState extends State<ShiyinApp> with WidgetsBindingObserver {
           title: AppConfig.appName,
           debugShowCheckedModeBanner: false,
           navigatorKey: Toast.navigatorKey,
-          themeMode: ThemeMode.system,
+          themeMode: _theme.themeMode,
           theme: AppTheme.light(
             seedColor: _theme.seedColor,
             transparentBackground: _theme.backgroundEnabled,
@@ -582,6 +597,7 @@ class _ShiyinAppState extends State<ShiyinApp> with WidgetsBindingObserver {
                 downloads: _downloads,
                 theme: _theme,
                 localMusic: _localMusic,
+                webDavController: _webDav,
               );
             },
           ),
@@ -675,7 +691,9 @@ class _AppBackgroundState extends State<_AppBackground> {
     }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final overlayColor = isDark ? const Color(0xFF06070A) : Colors.white;
+    final overlayColor = isDark
+        ? const Color(0xFF161618)
+        : const Color(0xFFF5F5F7);
     final opacity = widget.themeController.backgroundOpacity;
 
     return Stack(
