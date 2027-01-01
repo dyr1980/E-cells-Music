@@ -283,6 +283,28 @@ def patch_workflow(root: Path) -> list[str]:
     return []
 
 
+def ensure_gitattributes(root: Path) -> list[str]:
+    """保证 *.sh / *.py 按 LF 检出。
+
+    Windows 上 core.autocrlf=true 会把 release.sh 检出成 CRLF，bash 直接报
+    `$'\r': command not found`。在仓库级 .gitattributes 里显式声明后与个人
+    配置无关；上游每次覆盖 .gitattributes 后本函数会自动补回来。
+    """
+    rel = ".gitattributes"
+    p = root / rel
+    src = read_text_keep_newlines(p) if p.exists() else ""
+    lines = src.splitlines()
+    needed = ["*.sh text eol=lf", "*.py text eol=lf"]
+    missing = [line for line in needed if line not in [l.strip() for l in lines]]
+    if not missing:
+        return []
+    addition = "\n# 小橙子音乐：脚本统一按 LF 检出（Windows 下 CRLF 会导致 bash 无法执行）。\n" + "\n".join(missing) + "\n"
+    if src and not src.endswith("\n"):
+        src += "\n"
+    write_text_keep_newlines(p, src + addition)
+    return [rel]
+
+
 def check_required_files(root: Path) -> list[str]:
     required = [
         "pubspec.yaml",
@@ -335,6 +357,7 @@ def main() -> int:
     version_files = apply_version(root, version)
     doc_files = sync_docs_version(root, upstream_version, version)
     workflow_files = patch_workflow(root)
+    attr_files = ensure_gitattributes(root)
 
     print(f"版本：v{version}（versionCode {version_code(version)}）")
     print(f"品牌替换：{total_replacements} 处，涉及 {len(changed_files)} 个文件")
@@ -351,6 +374,10 @@ def main() -> int:
     if workflow_files:
         print("签名兼容：")
         for rel in workflow_files:
+            print(f"  ~ {rel}")
+    if attr_files:
+        print("换行规则：")
+        for rel in attr_files:
             print(f"  ~ {rel}")
     print("\n完成。请检查 git diff，确认无误后提交并打 tag。")
     return 0
