@@ -425,21 +425,23 @@ def patch_release_extras(root: Path) -> list[str]:
         src = src[: m.start()] + RELEASE_EXTRAS_JOBS + src[m.start():]
         changed = True
 
-    if "needs: [build-apk, create-draft-release]" not in src:
-        idx = src.find("  publish-release:\n")
-        if idx != -1:
-            hit = src.find("\n    needs: build-apk\n", idx)
-            if hit != -1:
-                src = (
-                    src[:hit]
-                    + "\n    needs: [build-apk, create-draft-release]\n"
-                    + src[hit + len("\n    needs: build-apk\n"):]
-                )
-                changed = True
-            else:
-                print(f"!! {rel} 的 publish-release job 未找到 `needs: build-apk`，请手动检查依赖。", file=sys.stderr)
-        else:
-            print(f"!! {rel} 中未找到 publish-release job，无法设置依赖。", file=sys.stderr)
+    idx = src.find("  publish-release:\n")
+    if idx != -1:
+        hit = src.find("\n    needs: build-apk\n", idx)
+        if hit != -1:
+            src = (
+                src[:hit]
+                + "\n    needs: [build-apk, create-draft-release]\n"
+                + src[hit + len("\n    needs: build-apk\n"):]
+            )
+            changed = True
+        elif (
+            "needs: [build-apk, create-draft-release]" not in src
+            and "needs: [prepare-release, build-apk, create-draft-release]" not in src
+        ):
+            print(f"!! {rel} 的 publish-release job 未找到可识别的 needs 依赖，请手动检查。", file=sys.stderr)
+    else:
+        print(f"!! {rel} 中未找到 publish-release job，无法设置依赖。", file=sys.stderr)
 
     if changed:
         write_text_keep_newlines(p, restore_newlines(src, nl))
@@ -519,6 +521,190 @@ def patch_windows_script(root: Path) -> list[str]:
         f"{indent}& $GoBin test -v @TestPkgs"
     )
     dst = src[: m.start()] + repl + src[m.end():]
+    write_text_keep_newlines(p, restore_newlines(dst, nl))
+    return [rel]
+
+
+ONE_CLICK_PREPARE_JOB = r'''  # ===== 小橙子音乐：网页点 Run workflow 也能一键发版 =====
+  # 手动触发时：先用 apply_brand.py 套品牌/版本（不改则跳过），提交 main，
+  # 自动取下一个可用版本号打 tag，再走下面同一套打包与上传流程。
+  prepare-release:
+    name: Apply brand & create release tag
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.prep.outputs.tag }}
+      sha: ${{ steps.prep.outputs.sha }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Apply brand, commit and push tag
+        id: prep
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BASE=$(python3 - <<'PY'
+          import re
+          src = open("apply_brand.py", encoding="utf-8").read()
+          m = re.search(r'^DEFAULT_VERSION\s*=\s*["\']([0-9]+\.[0-9]+\.[0-9]+)["\']', src, re.M)
+          print(m.group(1) if m else "")
+          PY
+          )
+          [ -n "$BASE" ] || { echo "::error::apply_brand.py 里没有 DEFAULT_VERSION，无法确定版本号"; exit 1; }
+          VERSION="$BASE"
+          while git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null 2>&1; do
+            VERSION=$(python3 - "$VERSION" <<'PY'
+          import sys
+          a, b, c = map(int, sys.argv[1].split("."))
+          print(f"{a}.{b}.{c + 1}")
+          PY
+          )
+          done
+          TAG="v$VERSION"
+          echo "==> 目标版本：$TAG"
+          python3 apply_brand.py --version "$VERSION"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "代码无新增改动，沿用当前 main"
+          else
+            git commit -m "release: $TAG"
+          fi
+          git pull --rebase origin main
+          git push origin HEAD:main
+          git tag -a "$TAG" -m "小橙子音乐 $TAG"
+          git push origin "$TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "已推送 tag：$TAG"
+
+'''
+
+ONE_CLICK_FINALIZE_JOB = r'''
+  # ===== 小橙子音乐：手动触发流程全部成功后，把草稿转正 =====
+  finalize-release:
+    name: Publish Release (manual run)
+    needs: [prepare-release, build-apk, create-draft-release, build-windows, publish-release]
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.prepare-release.result == 'success' && needs.publish-release.result == 'success' && needs.build-windows.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Edit release from draft to published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare-release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false
+          echo "已正式发布 $TAG"
+'''
+
+
+def patch_one_click_release(root: Path) -> list[str]:
+    """让网页上点 Run workflow（workflow_dispatch）也能一键完成发版。
+
+    原始工作流的手动触发只编译、不建 Release；这里新增 prepare-release：
+      * 读 apply_brand.py 的 DEFAULT_VERSION，若该 tag 已存在则 patch +1；
+      * 跑 apply_brand.py 套品牌/版本/界面品牌标，提交并推送 main；
+      * 推送 tag，再把 tag 传给后续 Android / Windows / 上传任务；
+      * 全部成功后 finalize-release 把草稿转正。
+    tag 推送（发布脚本）触发的旧流程保持不变。
+    幂等：已包含 prepare-release 就跳过。
+    """
+    rel = ".github/workflows/build-android.yml"
+    p = root / rel
+    if not p.exists():
+        return []
+    raw = read_text_keep_newlines(p)
+    nl = detect_newline(raw)
+    src = to_lf(raw)
+    if "  prepare-release:\n" in src:
+        return []
+
+    anchor = "  build-apk:\n"
+    if anchor not in src:
+        print(f"!! {rel} 中未找到 build-apk job，无法加入网页一键发布。", file=sys.stderr)
+        return []
+    dst = src.replace(anchor, ONE_CLICK_PREPARE_JOB + anchor, 1)
+
+    dst = dst.replace(
+        """  build-apk:
+    name: Build ${{ matrix.abi }} release APK (${{ matrix.flavor }})
+    runs-on: ubuntu-latest
+""",
+        """  build-apk:
+    name: Build ${{ matrix.abi }} release APK (${{ matrix.flavor }})
+    needs: prepare-release
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || needs.prepare-release.result == 'success') }}
+    runs-on: ubuntu-latest
+""",
+        1,
+    )
+    dst = dst.replace(
+        """      - name: Checkout
+        uses: actions/checkout@v4
+""",
+        """      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-release.outputs.sha || github.sha }}
+""",
+    )
+    dst = dst.replace(
+        """  create-draft-release:
+    name: Create draft Release (if missing)
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+""",
+        """  create-draft-release:
+    name: Create draft Release (if missing)
+    needs: prepare-release
+    if: ${{ !cancelled() && ((github.event_name == 'workflow_dispatch' && needs.prepare-release.result == 'success') || startsWith(github.ref, 'refs/tags/')) }}
+    runs-on: ubuntu-latest
+""",
+        1,
+    )
+    dst = dst.replace(
+        """  build-windows:
+    name: Build Windows PC packages
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: create-draft-release
+    runs-on: windows-latest
+""",
+        """  build-windows:
+    name: Build Windows PC packages
+    needs: [create-draft-release, prepare-release]
+    if: ${{ !cancelled() && needs.create-draft-release.result == 'success' && ((github.event_name == 'workflow_dispatch' && needs.prepare-release.result == 'success') || startsWith(github.ref, 'refs/tags/')) }}
+    runs-on: windows-latest
+""",
+        1,
+    )
+    dst = dst.replace(
+        """  publish-release:
+    name: Attach APKs to Release (impeller-arm64 first)
+    needs: [build-apk, create-draft-release]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+""",
+        """  publish-release:
+    name: Attach APKs to Release (impeller-arm64 first)
+    needs: [prepare-release, build-apk, create-draft-release]
+    if: ${{ !cancelled() && needs.build-apk.result == 'success' && needs.create-draft-release.result == 'success' && ((github.event_name == 'workflow_dispatch' && needs.prepare-release.result == 'success') || startsWith(github.ref, 'refs/tags/')) }}
+    runs-on: ubuntu-latest
+""",
+        1,
+    )
+
+    dst = dst.replace("${{ github.ref_name }}", "${{ needs.prepare-release.outputs.tag || github.ref_name }}")
+    dst = dst.replace("${GITHUB_REF_NAME}", "${{ needs.prepare-release.outputs.tag || github.ref_name }}")
+
+    if "  finalize-release:\n" not in dst:
+        if not dst.endswith("\n"):
+            dst += "\n"
+        dst += ONE_CLICK_FINALIZE_JOB
     write_text_keep_newlines(p, restore_newlines(dst, nl))
     return [rel]
 
@@ -654,6 +840,7 @@ def main() -> int:
     workflow_files = patch_workflow(root)
     extras_files = patch_release_extras(root)
     checksum_files = patch_windows_checksums(root)
+    oneclick_files = patch_one_click_release(root)
     script_files = patch_windows_script(root)
     badge_files = patch_ui_brand_mark(root)
     attr_files = ensure_gitattributes(root)
@@ -681,6 +868,10 @@ def main() -> int:
     if checksum_files:
         print("Windows 校验清单：")
         for rel in checksum_files:
+            print(f"  ~ {rel}")
+    if oneclick_files:
+        print("网页一键发布（Run workflow 自动发版）：")
+        for rel in oneclick_files:
             print(f"  ~ {rel}")
     if script_files:
         print("Windows 云端测试兼容：")
