@@ -283,6 +283,146 @@ def patch_workflow(root: Path) -> list[str]:
     return []
 
 
+# ============================================================
+# 追加到 build-android.yml 的云端任务（极小 cherries 定制）
+#   * create-draft-release：tag 推送后自动建草稿 Release（已存在则跳过）
+#   * build-windows：在 GitHub 的 Windows 机器上打 PC 端 6 个安装包/便携包，
+#     生成 .sha256 后上传到草稿 Release
+# 这样作者无需本地装 gh / Inno Setup，推 tag 即可自动出齐 23 个附件；
+# 全绿后由原作者 publish-release.yml 自动把草稿转正。
+# ============================================================
+RELEASE_EXTRAS_JOBS = """
+  # ===== 小橙子音乐追加：云端打 Windows 包 + 自动建草稿 Release =====
+  create-draft-release:
+    name: Create draft Release (if missing)
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ensure draft Release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists"
+          else
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --draft --verify-tag \\
+              --title "小橙子音乐 $tag" --notes "小橙子音乐 $tag"
+          fi
+
+  build-windows:
+    name: Build Windows PC packages
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: create-draft-release
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Build Windows packages
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag -notmatch '^v([0-9]+\\.[0-9]+\\.[0-9]+)') { Write-Error "tag 必须是 vX.Y.Z"; exit 1 }
+          $v = $Matches[1]
+          $pub = Select-String -Path pubspec.yaml -Pattern '^version:\\s*([0-9]+\\.[0-9]+\\.[0-9]+)' | Select-Object -First 1
+          if (-not $pub -or $pub.Matches[0].Groups[1].Value -ne $v) { Write-Error "pubspec.yaml 版本与 tag v$v 不一致"; exit 1 }
+          powershell -NoProfile -ExecutionPolicy Bypass -File "windows-app\\scripts\\build_windows.ps1" -Version $v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Generate SHA256 sidecars
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart('v')
+          $dist = "windows-app\\dist"
+          foreach ($arch in @("x86","x64","arm64")) {
+            foreach ($name in @("xcz-music-v$v-windows-$arch-setup.exe","xcz-music-v$v-windows-$arch-portable.zip")) {
+              $f = Join-Path $dist $name
+              if (-not (Test-Path $f)) { Write-Error "missing $f"; exit 1 }
+              $h = (Get-FileHash -Path $f -Algorithm SHA256).Hash.ToLower()
+              [System.IO.File]::WriteAllText((Join-Path $dist "$name.sha256"), "$h  $name`n")
+            }
+          }
+          Get-ChildItem $dist | Select-Object Name, Length
+
+      - name: Upload Windows assets to draft Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          v="${tag#v}"
+          dist="windows-app/dist"
+          files=()
+          for arch in x86 x64 arm64; do
+            for name in "xcz-music-v${v}-windows-${arch}-setup.exe" "xcz-music-v${v}-windows-${arch}-portable.zip"; do
+              files+=("$dist/$name" "$dist/$name.sha256")
+            done
+          done
+          files+=("$dist/checksums.txt")
+          [ -f "$dist/checksums.txt" ] || { echo "::error::missing $dist/checksums.txt"; exit 1; }
+          gh release upload "$tag" "${files[@]}" -R "$GITHUB_REPOSITORY" --clobber
+
+"""
+
+
+def patch_release_extras(root: Path) -> list[str]:
+    """往 build-android.yml 追加云端 Windows 打包与自动建草稿 Release 任务。
+
+    1. 在 publish-release job 前插入 create-draft-release / build-windows；
+    2. 把 publish-release 的 `needs: build-apk` 改成
+       `needs: [build-apk, create-draft-release]`，避免上传 APK 时草稿还没建。
+    幂等：已包含标记就跳过；上游改版找不到锚点会打印 !! 提示。
+    """
+    rel = ".github/workflows/build-android.yml"
+    p = root / rel
+    if not p.exists():
+        return []
+    src = read_text_keep_newlines(p)
+    changed = False
+
+    if "create-draft-release:" not in src or "build-windows:" not in src:
+        m = re.search(r"(?m)^  publish-release:\n", src)
+        if not m:
+            print(f"!! {rel} 中未找到 publish-release job，无法追加云端 Windows 打包，请手动检查。", file=sys.stderr)
+            return []
+        src = src[: m.start()] + RELEASE_EXTRAS_JOBS + src[m.start():]
+        changed = True
+
+    if "needs: [build-apk, create-draft-release]" not in src:
+        idx = src.find("  publish-release:\n")
+        if idx != -1:
+            hit = src.find("\n    needs: build-apk\n", idx)
+            if hit != -1:
+                src = (
+                    src[:hit]
+                    + "\n    needs: [build-apk, create-draft-release]\n"
+                    + src[hit + len("\n    needs: build-apk\n"):]
+                )
+                changed = True
+            else:
+                print(f"!! {rel} 的 publish-release job 未找到 `needs: build-apk`，请手动检查依赖。", file=sys.stderr)
+        else:
+            print(f"!! {rel} 中未找到 publish-release job，无法设置依赖。", file=sys.stderr)
+
+    if changed:
+        write_text_keep_newlines(p, src)
+        return [rel]
+    return []
+
+
 def ensure_gitattributes(root: Path) -> list[str]:
     """保证 *.sh / *.py 按 LF 检出。
 
@@ -357,6 +497,7 @@ def main() -> int:
     version_files = apply_version(root, version)
     doc_files = sync_docs_version(root, upstream_version, version)
     workflow_files = patch_workflow(root)
+    extras_files = patch_release_extras(root)
     attr_files = ensure_gitattributes(root)
 
     print(f"版本：v{version}（versionCode {version_code(version)}）")
@@ -374,6 +515,10 @@ def main() -> int:
     if workflow_files:
         print("签名兼容：")
         for rel in workflow_files:
+            print(f"  ~ {rel}")
+    if extras_files:
+        print("云端打包（Windows / 自动草稿）：")
+        for rel in extras_files:
             print(f"  ~ {rel}")
     if attr_files:
         print("换行规则：")
