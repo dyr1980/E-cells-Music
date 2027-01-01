@@ -429,6 +429,37 @@ def patch_release_extras(root: Path) -> list[str]:
     return []
 
 
+def patch_windows_script(root: Path) -> list[str]:
+    """让云端 Windows 构建跳过依赖声卡的音频播放测试。
+
+    GitHub 的 windows-latest 没有音频输出设备，internal/audio 的播放用例会因
+    waveOutOpen 失败而超时，导致整个 Windows 打包任务失败；其余包照常跑测试。
+    幂等：已含 $TestPkgs 就跳过；上游改写测试命令时打印 !! 提示。
+    """
+    rel = "windows-app/scripts/build_windows.ps1"
+    p = root / rel
+    if not p.exists():
+        return []
+    src = read_text_keep_newlines(p)
+    if "$TestPkgs" in src:
+        return []
+
+    pattern = r"(?m)^([ \t]*)& \$GoBin test -v \./internal/\.\.\.[ \t]*$"
+    m = re.search(pattern, src)
+    if not m:
+        print(f"!! {rel} 中未找到 `go test ./internal/...` 行，无法跳过云端无声卡测试，请手动检查。", file=sys.stderr)
+        return []
+    indent = m.group(1)
+    repl = (
+        f"{indent}# 云端构建机没有声卡：跳过 internal/audio 播放测试（waveOutOpen 无法打开），其余包照常测试。\n"
+        f"{indent}$TestPkgs = & $GoBin list ./internal/... | Where-Object {{ $_ -notmatch '/audio$' }}\n"
+        f"{indent}& $GoBin test -v @TestPkgs"
+    )
+    dst = src[: m.start()] + repl + src[m.end():]
+    write_text_keep_newlines(p, dst)
+    return [rel]
+
+
 def ensure_gitattributes(root: Path) -> list[str]:
     """保证 *.sh / *.py 按 LF 检出。
 
@@ -504,6 +535,7 @@ def main() -> int:
     doc_files = sync_docs_version(root, upstream_version, version)
     workflow_files = patch_workflow(root)
     extras_files = patch_release_extras(root)
+    script_files = patch_windows_script(root)
     attr_files = ensure_gitattributes(root)
 
     print(f"版本：v{version}（versionCode {version_code(version)}）")
@@ -525,6 +557,10 @@ def main() -> int:
     if extras_files:
         print("云端打包（Windows / 自动草稿）：")
         for rel in extras_files:
+            print(f"  ~ {rel}")
+    if script_files:
+        print("Windows 云端测试兼容：")
+        for rel in script_files:
             print(f"  ~ {rel}")
     if attr_files:
         print("换行规则：")
