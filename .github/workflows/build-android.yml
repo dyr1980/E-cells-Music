@@ -17,8 +17,67 @@ env:
   NDK_VERSION: '28.2.13676358'
 
 jobs:
+  # ===== 小橙子音乐：网页点 Run workflow 也能一键发版 =====
+  # 手动触发时：先用 apply_brand.py 套品牌/版本（不改则跳过），提交 main，
+  # 自动取下一个可用版本号打 tag，再走下面同一套打包与上传流程。
+  prepare-release:
+    name: Apply brand & create release tag
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.prep.outputs.tag }}
+      sha: ${{ steps.prep.outputs.sha }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Apply brand, commit and push tag
+        id: prep
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BASE=$(python3 - <<'PY'
+          import re
+          src = open("apply_brand.py", encoding="utf-8").read()
+          m = re.search(r'^DEFAULT_VERSION\s*=\s*["\']([0-9]+\.[0-9]+\.[0-9]+)["\']', src, re.M)
+          print(m.group(1) if m else "")
+          PY
+          )
+          [ -n "$BASE" ] || { echo "::error::apply_brand.py 里没有 DEFAULT_VERSION，无法确定版本号"; exit 1; }
+          VERSION="$BASE"
+          while git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null 2>&1; do
+            VERSION=$(python3 - "$VERSION" <<'PY'
+          import sys
+          a, b, c = map(int, sys.argv[1].split("."))
+          print(f"{a}.{b}.{c + 1}")
+          PY
+          )
+          done
+          TAG="v$VERSION"
+          echo "==> 目标版本：$TAG"
+          python3 apply_brand.py --version "$VERSION"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "代码无新增改动，沿用当前 main"
+          else
+            git commit -m "release: $TAG"
+          fi
+          git pull --rebase origin main
+          git push origin HEAD:main
+          git tag -a "$TAG" -m "小橙子音乐 $TAG"
+          git push origin "$TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "已推送 tag：$TAG"
+
   build-apk:
     name: Build ${{ matrix.abi }} release APK (${{ matrix.flavor }})
+    needs: prepare-release
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || needs.prepare-release.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -43,6 +102,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-release.outputs.sha || github.sha }}
 
       - name: Setup Java (JDK 17)
         uses: actions/setup-java@v4
@@ -125,13 +186,13 @@ jobs:
         id: apk
         run: |
           SRC=$(find build -name "app-${{ matrix.flavor }}-release.apk" -print -quit)
-          DST="xcz-music-${{ github.ref_name }}-${{ matrix.flavor }}-${{ matrix.abi }}.apk"
+          DST="xcz-music-${{ needs.prepare-release.outputs.tag || github.ref_name }}-${{ matrix.flavor }}-${{ matrix.abi }}.apk"
           cp "$SRC" "$DST"
           echo "path=$DST" >> "$GITHUB_OUTPUT"
           ls -lh "$DST"
           # 版本一致性守卫（仅 tag 为 x.y.z 时校验）：tag 与 pubspec.yaml
           # 的 version 必须一致，否则 APK 版本漂移会破坏应用内更新比对。
-          if [[ "${{ github.ref_name }}" =~ ^v([0-9]+\.[0-9]+\.[0-9]+) ]]; then
+          if [[ "${{ needs.prepare-release.outputs.tag || github.ref_name }}" =~ ^v([0-9]+\.[0-9]+\.[0-9]+) ]]; then
             tag_ver="${BASH_REMATCH[1]}"
             pub_ver=$(grep -m1 -E '^version:' pubspec.yaml | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
             if [ -z "$pub_ver" ]; then
@@ -147,7 +208,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: apk-${{ matrix.flavor }}-${{ matrix.abi }}-${{ github.ref_name }}
+          name: apk-${{ matrix.flavor }}-${{ matrix.abi }}-${{ needs.prepare-release.outputs.tag || github.ref_name }}
           path: ${{ steps.apk.outputs.path }}
 
   # 三附件按固定顺序挂到 Release：impeller-arm64 在前、skia-arm64 中、
@@ -158,7 +219,8 @@ jobs:
   # ===== 小橙子音乐追加：云端打 Windows 包 + 自动建草稿 Release =====
   create-draft-release:
     name: Create draft Release (if missing)
-    if: startsWith(github.ref, 'refs/tags/')
+    needs: prepare-release
+    if: ${{ !cancelled() && ((github.event_name == 'workflow_dispatch' && needs.prepare-release.result == 'success') || startsWith(github.ref, 'refs/tags/')) }}
     runs-on: ubuntu-latest
     steps:
       - name: Ensure draft Release exists
@@ -166,7 +228,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="${GITHUB_REF_NAME}"
+          tag="${{ needs.prepare-release.outputs.tag || github.ref_name }}"
           if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $tag already exists"
           else
@@ -176,13 +238,15 @@ jobs:
 
   build-windows:
     name: Build Windows PC packages
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: create-draft-release
+    needs: [create-draft-release, prepare-release]
+    if: ${{ !cancelled() && needs.create-draft-release.result == 'success' && ((github.event_name == 'workflow_dispatch' && needs.prepare-release.result == 'success') || startsWith(github.ref, 'refs/tags/')) }}
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-release.outputs.sha || github.sha }}
 
       - name: Setup Go 1.20.14
         uses: actions/setup-go@v5
@@ -202,7 +266,7 @@ jobs:
       - name: Build Windows packages
         shell: pwsh
         run: |
-          $tag = "${{ github.ref_name }}"
+          $tag = "${{ needs.prepare-release.outputs.tag || github.ref_name }}"
           if ($tag -notmatch '^v([0-9]+\.[0-9]+\.[0-9]+)') { Write-Error "tag 必须是 vX.Y.Z"; exit 1 }
           $v = $Matches[1]
           $pub = Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+)' | Select-Object -First 1
@@ -213,7 +277,7 @@ jobs:
       - name: Generate SHA256 sidecars
         shell: pwsh
         run: |
-          $v = "${{ github.ref_name }}".TrimStart('v')
+          $v = "${{ needs.prepare-release.outputs.tag || github.ref_name }}".TrimStart('v')
           $dist = "windows-app\dist"
           foreach ($arch in @("x86","x64","arm64")) {
             foreach ($name in @("xcz-music-v$v-windows-$arch-setup.exe","xcz-music-v$v-windows-$arch-portable.zip")) {
@@ -246,7 +310,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="${GITHUB_REF_NAME}"
+          tag="${{ needs.prepare-release.outputs.tag || github.ref_name }}"
           v="${tag#v}"
           dist="windows-app/dist"
           files=()
@@ -261,26 +325,26 @@ jobs:
 
   publish-release:
     name: Attach APKs to Release (impeller-arm64 first)
-    needs: [build-apk, create-draft-release]
-    if: startsWith(github.ref, 'refs/tags/')
+    needs: [prepare-release, build-apk, create-draft-release]
+    if: ${{ !cancelled() && needs.build-apk.result == 'success' && needs.create-draft-release.result == 'success' && ((github.event_name == 'workflow_dispatch' && needs.prepare-release.result == 'success') || startsWith(github.ref, 'refs/tags/')) }}
     runs-on: ubuntu-latest
     steps:
       - name: Download impeller arm64 APK
         uses: actions/download-artifact@v4
         with:
-          name: apk-impeller-arm64-${{ github.ref_name }}
+          name: apk-impeller-arm64-${{ needs.prepare-release.outputs.tag || github.ref_name }}
           path: dist
 
       - name: Download skia arm64 APK
         uses: actions/download-artifact@v4
         with:
-          name: apk-skia-arm64-${{ github.ref_name }}
+          name: apk-skia-arm64-${{ needs.prepare-release.outputs.tag || github.ref_name }}
           path: dist
 
       - name: Download skia arm32 APK
         uses: actions/download-artifact@v4
         with:
-          name: apk-skia-arm32-${{ github.ref_name }}
+          name: apk-skia-arm32-${{ needs.prepare-release.outputs.tag || github.ref_name }}
           path: dist
 
       # 小橙子音乐 1.x 老客户端按附件名 `-${abi}-`（arm64-v8a / armeabi-v7a）
@@ -289,10 +353,10 @@ jobs:
       - name: Create legacy-named alias APKs (for 1.x clients)
         run: |
           cd dist
-          cp "xcz-music-${{ github.ref_name }}-skia-arm64.apk" \
-             "xcz-music-arm64-v8a-${{ github.ref_name }}.apk"
-          cp "xcz-music-${{ github.ref_name }}-skia-arm32.apk" \
-             "xcz-music-armeabi-v7a-${{ github.ref_name }}.apk"
+          cp "xcz-music-${{ needs.prepare-release.outputs.tag || github.ref_name }}-skia-arm64.apk" \
+             "xcz-music-arm64-v8a-${{ needs.prepare-release.outputs.tag || github.ref_name }}.apk"
+          cp "xcz-music-${{ needs.prepare-release.outputs.tag || github.ref_name }}-skia-arm32.apk" \
+             "xcz-music-armeabi-v7a-${{ needs.prepare-release.outputs.tag || github.ref_name }}.apk"
           ls -la
 
       # 完整性 sidecar：每个 APK 旁生成 `<文件名>.sha256`（与应用内更新
@@ -317,19 +381,35 @@ jobs:
         run: |
           set -euo pipefail
           files=(
-            "dist/xcz-music-${{ github.ref_name }}-impeller-arm64.apk"
-            "dist/xcz-music-${{ github.ref_name }}-impeller-arm64.apk.sha256"
-            "dist/xcz-music-${{ github.ref_name }}-skia-arm64.apk"
-            "dist/xcz-music-${{ github.ref_name }}-skia-arm64.apk.sha256"
-            "dist/xcz-music-${{ github.ref_name }}-skia-arm32.apk"
-            "dist/xcz-music-${{ github.ref_name }}-skia-arm32.apk.sha256"
-            "dist/xcz-music-arm64-v8a-${{ github.ref_name }}.apk"
-            "dist/xcz-music-arm64-v8a-${{ github.ref_name }}.apk.sha256"
-            "dist/xcz-music-armeabi-v7a-${{ github.ref_name }}.apk"
-            "dist/xcz-music-armeabi-v7a-${{ github.ref_name }}.apk.sha256"
+            "dist/xcz-music-${{ needs.prepare-release.outputs.tag || github.ref_name }}-impeller-arm64.apk"
+            "dist/xcz-music-${{ needs.prepare-release.outputs.tag || github.ref_name }}-impeller-arm64.apk.sha256"
+            "dist/xcz-music-${{ needs.prepare-release.outputs.tag || github.ref_name }}-skia-arm64.apk"
+            "dist/xcz-music-${{ needs.prepare-release.outputs.tag || github.ref_name }}-skia-arm64.apk.sha256"
+            "dist/xcz-music-${{ needs.prepare-release.outputs.tag || github.ref_name }}-skia-arm32.apk"
+            "dist/xcz-music-${{ needs.prepare-release.outputs.tag || github.ref_name }}-skia-arm32.apk.sha256"
+            "dist/xcz-music-arm64-v8a-${{ needs.prepare-release.outputs.tag || github.ref_name }}.apk"
+            "dist/xcz-music-arm64-v8a-${{ needs.prepare-release.outputs.tag || github.ref_name }}.apk.sha256"
+            "dist/xcz-music-armeabi-v7a-${{ needs.prepare-release.outputs.tag || github.ref_name }}.apk"
+            "dist/xcz-music-armeabi-v7a-${{ needs.prepare-release.outputs.tag || github.ref_name }}.apk.sha256"
           )
           for f in "${files[@]}"; do
             [ -f "$f" ] || { echo "::error::missing $f"; exit 1; }
           done
-          gh release upload "${{ github.ref_name }}" "${files[@]}" \
+          gh release upload "${{ needs.prepare-release.outputs.tag || github.ref_name }}" "${files[@]}" \
             -R "$GITHUB_REPOSITORY" --clobber
+
+  # ===== 小橙子音乐：手动触发流程全部成功后，把草稿转正 =====
+  finalize-release:
+    name: Publish Release (manual run)
+    needs: [prepare-release, build-apk, create-draft-release, build-windows, publish-release]
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.prepare-release.result == 'success' && needs.publish-release.result == 'success' && needs.build-windows.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Edit release from draft to published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare-release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false
+          echo "已正式发布 $TAG"
