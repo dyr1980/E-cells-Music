@@ -309,7 +309,7 @@ class CarLeftPlayerPanel extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 28,
+          width: 44,
           height: 28,
           decoration: BoxDecoration(
             color: palette.accent,
@@ -317,11 +317,11 @@ class CarLeftPlayerPanel extends StatelessWidget {
           ),
           alignment: Alignment.center,
           child: const Text(
-            '易',
+            '小橙子',
             style: TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w800,
-              fontSize: 14,
+              fontSize: 10,
             ),
           ),
         ),

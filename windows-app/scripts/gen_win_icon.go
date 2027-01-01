@@ -21,7 +21,7 @@ import (
 
 const appManifest = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity version="2.0.6.0" processorArchitecture="*" name="XiaoChengzi.Music.Windows" type="win32"/>
+  <assemblyIdentity version="2.0.7.0" processorArchitecture="*" name="XiaoChengzi.Music.Windows" type="win32"/>
   <description>小橙子音乐 - 轻巧好听的桌面音乐播放器</description>
   <dependency>
     <dependentAssembly>

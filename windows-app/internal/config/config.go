@@ -10,8 +10,8 @@ import (
 const (
 	AppName        = "小橙子音乐"
 	AppNameEn      = "XiaoChengziMusic"
-	AppVersion     = "2.0.6"
-	AppVersionCode = 2000006
+	AppVersion     = "2.0.7"
+	AppVersionCode = 2000007
 
 	KugouUserAgent  = "Android15-1070-11083-46-0-DiscoveryDRADProtocol-wifi"
 	NetEaseReferer  = "https://music.163.com/"

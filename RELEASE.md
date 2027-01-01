@@ -1,6 +1,6 @@
 # 发版流程清单（每次发版按顺序过一遍）
 
-> 换设备发版也以本文件为准。v2.0.6 起同时发布 Android 端与 Windows PC 端（Go 轻量版，源码在 `windows-app/`，本机构建后手动挂到草稿 Release）。
+> 换设备发版也以本文件为准。v2.0.7 起同时发布 Android 端与 Windows PC 端（Go 轻量版，源码在 `windows-app/`，本机构建后手动挂到草稿 Release）。
 
 ## 1. 修改版本号（两处必须同步，缺一不可）
 
@@ -55,7 +55,7 @@ gh release create vX.Y.Z --title "小橙子音乐 vX.Y.Z" --notes "<更新内容
 先建 Release 也没关系，Action 之后只会往上面挂 APK，不会覆盖正文。
 涉及签名变更等不兼容升级时，正文须显著写明「先卸载旧版再安装」。
 
-### 5.1 挂载 Windows PC 附件（v2.0.6 起）
+### 5.1 挂载 Windows PC 附件（v2.0.7 起）
 
 PC 版在本机构建（脚本自动获取 Go 1.20.14 工具链，需安装 Inno Setup 6）：
 

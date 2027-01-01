@@ -120,7 +120,7 @@ class TouchSidebar extends StatelessWidget {
             child: compact
                 ? Center(
                     child: Container(
-                      width: 32,
+                      width: 46,
                       height: 32,
                       decoration: BoxDecoration(
                         color: palette.accent,
@@ -128,11 +128,11 @@ class TouchSidebar extends StatelessWidget {
                       ),
                       alignment: Alignment.center,
                       child: const Text(
-                        '易',
+                        '小橙子',
                         style: TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w800,
-                          fontSize: 15,
+                          fontSize: 11,
                         ),
                       ),
                     ),
@@ -140,7 +140,7 @@ class TouchSidebar extends StatelessWidget {
                 : Row(
                     children: [
                       Container(
-                        width: 28,
+                        width: 44,
                         height: 28,
                         decoration: BoxDecoration(
                           color: palette.accent,
@@ -148,11 +148,11 @@ class TouchSidebar extends StatelessWidget {
                         ),
                         alignment: Alignment.center,
                         child: const Text(
-                          '易',
+                          '小橙子',
                           style: TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w800,
-                            fontSize: 14,
+                            fontSize: 10,
                           ),
                         ),
                       ),

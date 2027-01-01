@@ -923,7 +923,7 @@ export function SettingsView({
 
       <div class="field-row" style={{ borderBottom: 'none' }}>
         <div>
-          <div style={{ fontWeight: 600 }}>{appMeta?.name || '小橙子音乐'} Windows 版 v{appMeta?.version || '2.0.6'} ({appMeta?.arch || 'x64'})</div>
+          <div style={{ fontWeight: 600 }}>{appMeta?.name || '小橙子音乐'} Windows 版 v{appMeta?.version || '2.0.7'} ({appMeta?.arch || 'x64'})</div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
             {updateRes ? (updateRes.hasUpdate ? `发现新版本 v${updateRes.latestVersion}` : '当前已是最新版本') : '纯 Go 轻量化内核 · 适配 Win7 ~ Win11'}
           </div>

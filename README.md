@@ -1,6 +1,6 @@
 <div align="center"> <img src="docs/assets/logo-256.png" width="88" height="88" alt="小橙子音乐 Logo" /> <h1>小橙子音乐 · XiaoChengzi Music</h1> <p><strong>少一点打扰，把好音乐留给每一程</strong></p> <p>开源免费 · 无广告 · 专为车载中控、手机与电脑打造的多端音乐播放器</p>
 
-<p> <a href="https://github.com/dyr1980/E-cells-Music/releases/latest"> <img src="https://img.shields.io/badge/版本-v2.0.6-EC4141?style=flat-square" alt="最新版本 v2.0.6" /> </a> <img src="https://img.shields.io/badge/平台-Android%20%7C%20Windows-1C1C1E?style=flat-square" alt="支持平台" /> <img src="https://img.shields.io/badge/开源协议-GPL--3.0-5C5E66?style=flat-square" alt="GPL-3.0" /> </p>
+<p> <a href="https://github.com/dyr1980/E-cells-Music/releases/latest"> <img src="https://img.shields.io/badge/版本-v2.0.7-EC4141?style=flat-square" alt="最新版本 v2.0.7" /> </a> <img src="https://img.shields.io/badge/平台-Android%20%7C%20Windows-1C1C1E?style=flat-square" alt="支持平台" /> <img src="https://img.shields.io/badge/开源协议-GPL--3.0-5C5E66?style=flat-square" alt="GPL-3.0" /> </p>
 
 <p> <a href="#-多端下载">立即下载</a> · <a href="#-核心体验">核心体验</a> · <a href="#-界面实拍">界面实拍</a> · <a href="#-v230-更新亮点">更新亮点</a> · <a href="https://github.com/dyr1980/E-cells-Music/issues">问题与建议</a> </p> </div>
 
@@ -66,24 +66,24 @@
 
 ## ⬇️ 多端下载
 
-当前最新版本：**v2.0.6**。全部安装包与 `.sha256` 校验文件均开源托管在 [GitHub Releases](https://github.com/dyr1980/E-cells-Music/releases)，软件内也支持直接检查更新。
+当前最新版本：**v2.0.7**。全部安装包与 `.sha256` 校验文件均开源托管在 [GitHub Releases](https://github.com/dyr1980/E-cells-Music/releases)，软件内也支持直接检查更新。
 
 ### Android 版（Android 8.0+ 手机与车载中控）
 
 | 版本 | 适用设备 | 下载链接 |
 | :--- | :--- | :--- |
-| **64 位推荐版 (Impeller)** | 绝大多数手机和新款车机，滑动顺滑不掉帧 | [下载 APK](https://github.com/dyr1980/E-cells-Music/releases/latest/download/xcz-music-v2.0.6-impeller-arm64.apk) |
-| **64 位通用版 (Skia)** | 极少数老旧 GPU 设备出现画面异常时选用 | [下载 APK](https://github.com/dyr1980/E-cells-Music/releases/latest/download/xcz-music-v2.0.6-skia-arm64.apk) |
-| **32 位老车机版 (arm32)** | 老旧 32 位安卓中控专用 | [下载 APK](https://github.com/dyr1980/E-cells-Music/releases/latest/download/xcz-music-v2.0.6-skia-arm32.apk) |
+| **64 位推荐版 (Impeller)** | 绝大多数手机和新款车机，滑动顺滑不掉帧 | [下载 APK](https://github.com/dyr1980/E-cells-Music/releases/latest/download/xcz-music-v2.0.7-impeller-arm64.apk) |
+| **64 位通用版 (Skia)** | 极少数老旧 GPU 设备出现画面异常时选用 | [下载 APK](https://github.com/dyr1980/E-cells-Music/releases/latest/download/xcz-music-v2.0.7-skia-arm64.apk) |
+| **32 位老车机版 (arm32)** | 老旧 32 位安卓中控专用 | [下载 APK](https://github.com/dyr1980/E-cells-Music/releases/latest/download/xcz-music-v2.0.7-skia-arm32.apk) |
 
 ### Windows 版（Windows 7 SP1 – Windows 11 全架构）
 
 | 版本 | 适用说明 | 下载链接 |
 | :--- | :--- | :--- |
-| **x64 安装版** | 主流 64 位 Windows 电脑首选，开箱即用 | [下载 EXE](https://github.com/dyr1980/E-cells-Music/releases/latest/download/xcz-music-v2.0.6-windows-x64-setup.exe) |
-| **x64 绿色便携版** | 免安装，解压即可运行 | [下载 ZIP](https://github.com/dyr1980/E-cells-Music/releases/latest/download/xcz-music-v2.0.6-windows-x64-portable.zip) |
-| **32 位 (x86) 安装版** | 32 位 Windows 系统 | [下载 EXE](https://github.com/dyr1980/E-cells-Music/releases/latest/download/xcz-music-v2.0.6-windows-x86-setup.exe) |
-| **ARM64 安装版** | ARM 架构 Windows 设备 | [下载 EXE](https://github.com/dyr1980/E-cells-Music/releases/latest/download/xcz-music-v2.0.6-windows-arm64-setup.exe) |
+| **x64 安装版** | 主流 64 位 Windows 电脑首选，开箱即用 | [下载 EXE](https://github.com/dyr1980/E-cells-Music/releases/latest/download/xcz-music-v2.0.7-windows-x64-setup.exe) |
+| **x64 绿色便携版** | 免安装，解压即可运行 | [下载 ZIP](https://github.com/dyr1980/E-cells-Music/releases/latest/download/xcz-music-v2.0.7-windows-x64-portable.zip) |
+| **32 位 (x86) 安装版** | 32 位 Windows 系统 | [下载 EXE](https://github.com/dyr1980/E-cells-Music/releases/latest/download/xcz-music-v2.0.7-windows-x86-setup.exe) |
+| **ARM64 安装版** | ARM 架构 Windows 设备 | [下载 EXE](https://github.com/dyr1980/E-cells-Music/releases/latest/download/xcz-music-v2.0.7-windows-arm64-setup.exe) |
 
 > **安装遇到问题？**
 >
@@ -92,7 +92,7 @@
 
 ---
 
-## 📝 v2.0.6 更新亮点
+## 📝 v2.0.7 更新亮点
 
 * **下载自带封面歌词**：MP3 / FLAC 自动写入封面与歌词，以前下过的歌也能批量补齐。
 * **支持 WebDAV 云盘**：直连家用 NAS 与个人网盘，自动配对同名歌词，失效曲目不卡顿。

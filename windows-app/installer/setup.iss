@@ -1,10 +1,10 @@
 ﻿; 小橙子音乐 (XiaoChengzi Music) Inno Setup 6 安装包脚本
 ; 支持 x86 / x64 / arm64 三架构单文件极小化安装包构建
 ; 用法示例:
-;   ISCC.exe /DAppVersion=2.0.6 /DArch=x64 /DExePath=..\dist\xcz-music-v2.0.6-windows-x64.exe setup.iss
+;   ISCC.exe /DAppVersion=2.0.7 /DArch=x64 /DExePath=..\dist\xcz-music-v2.0.7-windows-x64.exe setup.iss
 
 #ifndef AppVersion
-  #define AppVersion "2.0.6"
+  #define AppVersion "2.0.7"
 #endif
 
 #ifndef Arch

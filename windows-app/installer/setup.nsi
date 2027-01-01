@@ -1,8 +1,8 @@
 ; 小橙子音乐 (XiaoChengzi Music) 轻量级 Windows 安装包脚本 (NSIS LZMA)
-; 用法: makensis /DVERSION=2.0.6 /DARCH=x64 /DEXE_PATH=..\dist\xcz-music-v2.0.6-windows-x64.exe setup.nsi
+; 用法: makensis /DVERSION=2.0.7 /DARCH=x64 /DEXE_PATH=..\dist\xcz-music-v2.0.7-windows-x64.exe setup.nsi
 
 !ifndef VERSION
-  !define VERSION "2.0.6"
+  !define VERSION "2.0.7"
 !endif
 !ifndef ARCH
   !define ARCH "x64"

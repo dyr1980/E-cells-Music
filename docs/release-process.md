@@ -5,7 +5,7 @@
 > - `.github/workflows/build-android.yml`（打 `v*` tag 自动构建 Android 三变体 APK：impeller-arm64 / skia-arm64 / skia-arm32（老车机），另拷两份旧命名别名附件，按固定顺序附加到 Release）
 > - `.github/workflows/publish-release.yml`（Android 构建全绿后自动把草稿 Release 转正）
 >
-> v2.0.6 起同时发布 Android 端与 Windows PC 端（Go 轻量版，源码在 `windows-app/`，
+> v2.0.7 起同时发布 Android 端与 Windows PC 端（Go 轻量版，源码在 `windows-app/`，
 > 本机构建后手动挂到草稿 Release，见第六节）；v2.0.0～v2.2.x 仅发布 Android 端。
 
 ---
@@ -63,7 +63,7 @@ Release notes 首部可写一行 blockquote 元信息（人可读 + 机器可读
 > 适用平台：全平台
 ```
 
-v2.0.6 起同时发布 Android 与 Windows PC，标记写「全平台」即可；词表与机制详见
+v2.0.7 起同时发布 Android 与 Windows PC，标记写「全平台」即可；词表与机制详见
 `lib/models/app_version.dart`（`Windows` / `PC` 等词仍被解析，属于历史遗留）。
 
 ## 五、提交并推送
@@ -185,7 +185,7 @@ CI 完成后 Release 页面应包含（**顺序不能变**，impeller-arm64 在�
 - `xcz-music-vX.Y.Z-skia-arm32.apk` + `.sha256`
 - `xcz-music-arm64-v8a-vX.Y.Z.apk` + `.sha256`（旧命名别名，内容同 skia-arm64）
 - `xcz-music-armeabi-v7a-vX.Y.Z.apk` + `.sha256`（旧命名别名，内容同 skia-arm32）
-- `xcz-music-vX.Y.Z-windows-{x86,x64,arm64}-setup.exe` + `.sha256`（PC 安装包，v2.0.6 起）
+- `xcz-music-vX.Y.Z-windows-{x86,x64,arm64}-setup.exe` + `.sha256`（PC 安装包，v2.0.7 起）
 - `xcz-music-vX.Y.Z-windows-{x86,x64,arm64}-portable.zip` + `.sha256`（PC 便携版）
 - `checksums.txt`（PC 产物 SHA256 清单）
 
