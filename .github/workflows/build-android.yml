@@ -154,9 +154,93 @@ jobs:
   # skia-arm32 最后。老版本客户端不懂选包、只拿第一个 .apk 附件，
   # impeller-arm64 在前可保持它们行为不变（老版本只发过 64 位，
   # 不存在 32 位老客户端，arm32 放最后不影响）。
+
+  # ===== 小橙子音乐追加：云端打 Windows 包 + 自动建草稿 Release =====
+  create-draft-release:
+    name: Create draft Release (if missing)
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ensure draft Release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists"
+          else
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --draft --verify-tag \
+              --title "小橙子音乐 $tag" --notes "小橙子音乐 $tag"
+          fi
+
+  build-windows:
+    name: Build Windows PC packages
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: create-draft-release
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Build Windows packages
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag -notmatch '^v([0-9]+\.[0-9]+\.[0-9]+)') { Write-Error "tag 必须是 vX.Y.Z"; exit 1 }
+          $v = $Matches[1]
+          $pub = Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+)' | Select-Object -First 1
+          if (-not $pub -or $pub.Matches[0].Groups[1].Value -ne $v) { Write-Error "pubspec.yaml 版本与 tag v$v 不一致"; exit 1 }
+          powershell -NoProfile -ExecutionPolicy Bypass -File "windows-app\scripts\build_windows.ps1" -Version $v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Generate SHA256 sidecars
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart('v')
+          $dist = "windows-app\dist"
+          foreach ($arch in @("x86","x64","arm64")) {
+            foreach ($name in @("xcz-music-v$v-windows-$arch-setup.exe","xcz-music-v$v-windows-$arch-portable.zip")) {
+              $f = Join-Path $dist $name
+              if (-not (Test-Path $f)) { Write-Error "missing $f"; exit 1 }
+              $h = (Get-FileHash -Path $f -Algorithm SHA256).Hash.ToLower()
+              [System.IO.File]::WriteAllText((Join-Path $dist "$name.sha256"), "$h  $name`n")
+            }
+          }
+          Get-ChildItem $dist | Select-Object Name, Length
+
+      - name: Upload Windows assets to draft Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          v="${tag#v}"
+          dist="windows-app/dist"
+          files=()
+          for arch in x86 x64 arm64; do
+            for name in "xcz-music-v${v}-windows-${arch}-setup.exe" "xcz-music-v${v}-windows-${arch}-portable.zip"; do
+              files+=("$dist/$name" "$dist/$name.sha256")
+            done
+          done
+          files+=("$dist/checksums.txt")
+          [ -f "$dist/checksums.txt" ] || { echo "::error::missing $dist/checksums.txt"; exit 1; }
+          gh release upload "$tag" "${files[@]}" -R "$GITHUB_REPOSITORY" --clobber
+
   publish-release:
     name: Attach APKs to Release (impeller-arm64 first)
-    needs: build-apk
+    needs: [build-apk, create-draft-release]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
