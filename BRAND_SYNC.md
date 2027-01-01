@@ -18,21 +18,23 @@
 - 恢复并适配工作流：`publish-release.yml` 原样保留；`build-android.yml` 的签名步骤兼容 `RELEASE_KEYSTORE_PASSWORD` 与 `RELEASE_STORE_PASSWORD`，别名优先取 `RELEASE_KEY_ALIAS`，没配则用 keytool 自动识别 keystore 别名，最后兜底 `shiyin`。
 - 往 `build-android.yml` 追加两个云端任务：`create-draft-release`（tag 推送后自动建草稿 Release）和 `build-windows`（在 GitHub 的 Windows 机器上打 PC 端 6 个包 + 校验文件），所以**本机不需要装 gh 或 Inno Setup**。
 - 保留你关于页的专属标语「小橙子，懂你的每一首热爱」。
+- 把车机左栏、触屏侧栏标题旁写死的品牌方块 `'易'` 改成 `'小橙子'`，并自动调整方块宽度和字号。
 - 保证 `.gitattributes` 有 `*.sh` / `*.py` 的 LF 规则。
 
 ## 二、品牌 / 版本 / 自动更新真正涉及的源码文件
 
-| 类别                | 文件                                                                                     | 改什么                                                                  |
-| ----------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 全局配置（Android 更新源） | `lib/config/app_config.dart`                                                           | `appName`、`appVersion`、`appVersionCode`、`githubRepoOwner`、UA         |
-| 版本（Android）       | `pubspec.yaml`                                                                         | `version: X.Y.Z+N`、`description`、`homepage`                          |
-| 应用名               | `android/app/src/main/AndroidManifest.xml`                                             | `android:label`                                                      |
-| 关于页               | `lib/ui/pages/about_page.dart`                                                         | 仓库链接、显示名、标语                                                          |
-| 全局配置（Windows 更新源） | `windows-app/internal/config/config.go`                                                | `AppName`、`AppNameEn`、`AppVersion`、`AppVersionCode`、4 个 GitHub 地址、UA |
-| Windows 安装器       | `windows-app/installer/setup.iss`、`setup.nsi`                                          | 应用名、exe 名、输出文件名、AppId                                                |
-| Windows 构建脚本      | `windows-app/scripts/build_windows.ps1`、`build_installer.ps1`                          | 默认版本、产物前缀、文案                                                         |
-| Windows 界面文案      | `frontend/index.html`、`src/App.tsx`、`src/pages/LibraryViews.tsx`、`internal/win32/*.go` | 标题、托盘、提示、关于页                                                         |
-| 发版工作流             | `.github/workflows/build-android.yml`、`publish-release.yml`                            | **两个都要保留**；前者由脚本加签名兼容与云端 Windows/草稿任务                                |
+| 类别                 | 文件                                                                                     | 改什么                                                                  |
+| ------------------ | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 全局配置（Android 更新源）  | `lib/config/app_config.dart`                                                           | `appName`、`appVersion`、`appVersionCode`、`githubRepoOwner`、UA         |
+| 版本（Android）        | `pubspec.yaml`                                                                         | `version: X.Y.Z+N`、`description`、`homepage`                          |
+| 应用名                | `android/app/src/main/AndroidManifest.xml`                                             | `android:label`                                                      |
+| 关于页                | `lib/ui/pages/about_page.dart`                                                         | 仓库链接、显示名、标语                                                          |
+| 界面品牌标（车机左栏 / 触屏侧栏） | `lib/ui/widgets/car_left_player_panel.dart`、`lib/ui/widgets/touch_sidebar.dart`        | 写死的单字 `'易'` → `'小橙子'`，并自动加宽红底方块、缩小字号适配                               |
+| 全局配置（Windows 更新源）  | `windows-app/internal/config/config.go`                                                | `AppName`、`AppNameEn`、`AppVersion`、`AppVersionCode`、4 个 GitHub 地址、UA |
+| Windows 安装器        | `windows-app/installer/setup.iss`、`setup.nsi`                                          | 应用名、exe 名、输出文件名、AppId                                                |
+| Windows 构建脚本       | `windows-app/scripts/build_windows.ps1`、`build_installer.ps1`                          | 默认版本、产物前缀、文案                                                         |
+| Windows 界面文案       | `frontend/index.html`、`src/App.tsx`、`src/pages/LibraryViews.tsx`、`internal/win32/*.go` | 标题、托盘、提示、关于页                                                         |
+| 发版工作流              | `.github/workflows/build-android.yml`、`publish-release.yml`                            | **两个都要保留**；前者由脚本加签名兼容与云端 Windows/草稿任务                                |
 
 其余 80 多个文件只是注释、日志前缀、测试断言里的品牌字样，由脚本统一替换，不需要手工维护。
 

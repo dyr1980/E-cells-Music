@@ -35,7 +35,7 @@ REPO_OWNER = "dyr1980"
 REPO_NAME = "E-cells-Music"
 REPO_URL = f"https://github.com/{REPO_OWNER}/{REPO_NAME}"
 APPID_GUID = "A7D2F4C1-6B3E-4E9A-8C5D-1F2E3A4B6C70"
-DEFAULT_VERSION = "2.0.6"
+DEFAULT_VERSION = "2.0.7"
 
 SKIP_DIRS = {".git", "build", "dist", "node_modules", ".dart_tool", ".idea", ".vscode"}
 SKIP_NAMES = {"apply_brand.py", "BRAND_SYNC.md", "release.sh", "pubspec.lock", "package-lock.json", "pnpm-lock.yaml", "go.sum"}
@@ -523,6 +523,59 @@ def patch_windows_script(root: Path) -> list[str]:
     return [rel]
 
 
+def patch_ui_brand_mark(root: Path) -> list[str]:
+    """把界面里写死的单字旧品牌标「易」换成「小橙子」并适配宽度。
+
+    涉及两处界面：
+      * lib/ui/widgets/car_left_player_panel.dart（车机/横屏左栏标题）
+      * lib/ui/widgets/touch_sidebar.dart（平板/横屏触屏侧栏，含展开与紧凑两种）
+    标记是代码里的 Text('易')，不是图片；客户端已安装的旧图标资源无需处理。
+    """
+    targets = [
+        "lib/ui/widgets/car_left_player_panel.dart",
+        "lib/ui/widgets/touch_sidebar.dart",
+    ]
+    changed: list[str] = []
+
+    # 28x28 的旧单字方块 -> 44x28 的三字品牌标（字号 14 -> 10）
+    normal_re = re.compile(
+        r"width: 28,(\s*\n\s*height: 28,\s*\n(?:[^\n]*\n){0,10}?\s*"
+        r"child: const Text\(\s*\n\s*)'易'(,\s*\n\s*style: TextStyle\(\s*\n\s*"
+        r"color: Colors\.white,\s*\n\s*fontWeight: FontWeight\.w800,\s*\n\s*"
+        r"fontSize: )14"
+    )
+    normal_repl = r"width: 44,\g<1>'小橙子'\g<2>10"
+
+    # 32x32 的紧凑侧栏方块 -> 46x32（字号 15 -> 11）
+    compact_re = re.compile(
+        r"width: 32,(\s*\n\s*height: 32,\s*\n(?:[^\n]*\n){0,10}?\s*"
+        r"child: const Text\(\s*\n\s*)'易'(,\s*\n\s*style: TextStyle\(\s*\n\s*"
+        r"color: Colors\.white,\s*\n\s*fontWeight: FontWeight\.w800,\s*\n\s*"
+        r"fontSize: )15"
+    )
+    compact_repl = r"width: 46,\g<1>'小橙子'\g<2>11"
+
+    for rel in targets:
+        p = root / rel
+        if not p.exists():
+            continue
+        raw = read_text_keep_newlines(p)
+        nl = detect_newline(raw)
+        src = to_lf(raw)
+        dst = src
+        for pat, rep in (
+            (compact_re, compact_repl),
+            (normal_re, normal_repl),
+            # 兜底：若上游改了排版导致上面的版式未命中，至少把文字换掉
+            (re.compile(r"'易'"), "'小橙子'"),
+        ):
+            dst = pat.sub(rep, dst)
+        if dst != src:
+            write_text_keep_newlines(p, restore_newlines(dst, nl))
+            changed.append(rel)
+    return changed
+
+
 def ensure_gitattributes(root: Path) -> list[str]:
     """保证 *.sh / *.py 按 LF 检出。
 
@@ -602,6 +655,7 @@ def main() -> int:
     extras_files = patch_release_extras(root)
     checksum_files = patch_windows_checksums(root)
     script_files = patch_windows_script(root)
+    badge_files = patch_ui_brand_mark(root)
     attr_files = ensure_gitattributes(root)
 
     print(f"版本：v{version}（versionCode {version_code(version)}）")
@@ -631,6 +685,10 @@ def main() -> int:
     if script_files:
         print("Windows 云端测试兼容：")
         for rel in script_files:
+            print(f"  ~ {rel}")
+    if badge_files:
+        print("界面品牌标（易 -> 小橙子）：")
+        for rel in badge_files:
             print(f"  ~ {rel}")
     if attr_files:
         print("换行规则：")
