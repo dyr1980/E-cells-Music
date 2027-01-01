@@ -38,7 +38,7 @@ APPID_GUID = "A7D2F4C1-6B3E-4E9A-8C5D-1F2E3A4B6C70"
 DEFAULT_VERSION = "2.0.6"
 
 SKIP_DIRS = {".git", "build", "dist", "node_modules", ".dart_tool", ".idea", ".vscode"}
-SKIP_NAMES = {"apply_brand.py", "pubspec.lock", "package-lock.json", "pnpm-lock.yaml", "go.sum"}
+SKIP_NAMES = {"apply_brand.py", "BRAND_SYNC.md", "release.sh", "pubspec.lock", "package-lock.json", "pnpm-lock.yaml", "go.sum"}
 BINARY_EXTS = {
     ".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".icns", ".ttf", ".otf",
     ".woff", ".woff2", ".jar", ".apk", ".exe", ".zip", ".so", ".dll", ".a",
