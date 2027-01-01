@@ -268,7 +268,7 @@ class HomeBrandHeader extends StatelessWidget {
         width: size,
         height: size,
         colorFilter: ColorFilter.mode(lineColor, BlendMode.srcIn),
-        semanticsLabel: '易格音乐',
+        semanticsLabel: '小橙子音乐',
         placeholderBuilder: (_) => Icon(
           Icons.music_note_rounded,
           size: size,

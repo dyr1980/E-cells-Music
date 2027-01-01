@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 桌面歌词悬浮窗布局：移植自易格音乐（layout_floating_lyric.xml）。
+<!-- 桌面歌词悬浮窗布局：移植自小橙子音乐（layout_floating_lyric.xml）。
      两行跑马灯 TextView；未锁定时在歌词条下方展示微调按钮行
      （← ↑ 锁定 ↓ →），锁定后按钮行隐藏且完全穿透——锁定、关闭、
      宽度等其余设置仍由设置页操作。对齐方式由服务动态改

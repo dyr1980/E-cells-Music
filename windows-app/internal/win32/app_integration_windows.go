@@ -292,14 +292,14 @@ func SetLaunchAtStartup(enabled bool) error {
 	}
 	defer k.Close()
 	if !enabled {
-		_ = k.DeleteValue("ECellsMusic")
+		_ = k.DeleteValue("XiaoChengziMusic")
 		return nil
 	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	return k.SetStringValue("ECellsMusic", `"`+exe+`"`)
+	return k.SetStringValue("XiaoChengziMusic", `"`+exe+`"`)
 }
 
 // OpenExternalURL opens an http(s) URL or local folder in Windows Explorer / default browser.
@@ -464,7 +464,7 @@ func PromptWin7WebView2Fallback() string {
 	res, _, _ := procMessageBoxW.Call(
 		0,
 		uintptr(unsafe.Pointer(utf16Ptr(text))),
-		uintptr(unsafe.Pointer(utf16Ptr("易格音乐 - 运行环境提示"))),
+		uintptr(unsafe.Pointer(utf16Ptr("小橙子音乐 - 运行环境提示"))),
 		mbYesNoCancel|mbIconInfo,
 	)
 	switch res {
@@ -514,7 +514,7 @@ func showTrayContextMenu(hwnd uintptr, lyricsOn, lyricsLocked bool) {
 	addItem := func(id uintptr, label string) {
 		_, _, _ = procAppendMenuW.Call(menu, mfString, id, uintptr(unsafe.Pointer(utf16Ptr(label))))
 	}
-	addItem(cmdTrayShow, "打开易格音乐")
+	addItem(cmdTrayShow, "打开小橙子音乐")
 	_, _, _ = procAppendMenuW.Call(menu, mfSeparator, 0, 0)
 	addItem(cmdTrayPlay, "播放 / 暂停  (Ctrl+Alt+P)")
 	addItem(cmdTrayPrev, "上一曲  (Ctrl+Alt+Left)")
@@ -531,7 +531,7 @@ func showTrayContextMenu(hwnd uintptr, lyricsOn, lyricsLocked bool) {
 	}
 	addItem(cmdTrayLock, lockLabel)
 	_, _, _ = procAppendMenuW.Call(menu, mfSeparator, 0, 0)
-	addItem(cmdTrayExit, "退出易格音乐")
+	addItem(cmdTrayExit, "退出小橙子音乐")
 
 	var pt point
 	_, _, _ = procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))

@@ -39,8 +39,8 @@ void main() {
   group('buildStorageDocId（Android 打开所在目录的卷 docId）', () {
     test('内部存储路径映射为 primary 卷', () {
       expect(
-        buildStorageDocId('/storage/emulated/0/Music/易格'),
-        'primary:Music/易格',
+        buildStorageDocId('/storage/emulated/0/Music/小橙子'),
+        'primary:Music/小橙子',
       );
       expect(
         buildStorageDocId('/storage/emulated/0/'),

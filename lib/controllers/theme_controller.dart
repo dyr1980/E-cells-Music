@@ -52,7 +52,7 @@ class ThemeController extends ChangeNotifier {
   static const presetColors = <_PresetColor>[
     _PresetColor(name: '网易云红', color: Color(0xFFEC4141)),
     _PresetColor(name: '酷狗蓝', color: Color(0xFF009AF3)),
-    _PresetColor(name: '易格橙', color: Color(0xFFFF6A00)),
+    _PresetColor(name: '小橙子橙', color: Color(0xFFFF6A00)),
     _PresetColor(name: '拾音金', color: Color(0xFFF6A200)),
     _PresetColor(name: '经典蓝', color: Color(0xFF1478FF)),
     _PresetColor(name: '清新绿', color: Color(0xFF24C768)),

@@ -3,7 +3,7 @@
 // 桌面歌词双方案：
 // - **PC（Windows/Linux）**：WindowsDesktopLyricsBridge 子窗方案，
 //   逐句推送 + 逐字卡拉OK进度，行为与历史版本一致。
-// - **Android**：易格音乐方案（android_lyric_service.dart）——整首歌词
+// - **Android**：小橙子音乐方案（android_lyric_service.dart）——整首歌词
 //   一次下发原生引擎、开启即常显（无前后台隐藏）、30s 心跳校准。
 part of 'player_controller.dart';
 
@@ -152,7 +152,7 @@ mixin _PlayerDesktop on _PlayerControllerBase {
     if (enabled) {
       final hasPermission = await checkDesktopLyricsPermission();
       if (!hasPermission) {
-        debugPrint('[易格][桌面歌词] 开启失败：checkPermission=false');
+        debugPrint('[小橙子][桌面歌词] 开启失败：checkPermission=false');
         desktopLyricsEnabled = false;
         await prefs.setBool(_desktopLyricsEnabledSettingKey, false);
         notifyListeners();
@@ -192,7 +192,7 @@ mixin _PlayerDesktop on _PlayerControllerBase {
 
   /// 展示门控：
   /// - PC：开启且有歌即显示（桌面形态无前后台隐藏一说）。
-  /// - Android（易格方案）：开启即常显——App 在前台也显示，直到用户关闭
+  /// - Android（小橙子方案）：开启即常显——App 在前台也显示，直到用户关闭
   ///   开关。无歌时原生侧自然显示空行。
   bool get _shouldShowDesktopLyrics {
     if (!desktopLyricsEnabled) return false;
@@ -202,7 +202,7 @@ mixin _PlayerDesktop on _PlayerControllerBase {
 
   @override
   Future<void> _syncDesktopLyricsVisibility() async {
-    // Android（易格方案）：显示由开关唯一决定，这里只负责"开启后把
+    // Android（小橙子方案）：显示由开关唯一决定，这里只负责"开启后把
     // 服务/窗口与全部状态补齐"。
     if (!isDesktopFormFactor) {
       if (!_shouldShowDesktopLyrics) {
@@ -211,7 +211,7 @@ mixin _PlayerDesktop on _PlayerControllerBase {
       }
       final shown = await _androidLyric.show();
       if (!shown) {
-        debugPrint('[易格][桌面歌词] 悬浮窗启动失败（权限被撤或服务启动被拒）');
+        debugPrint('[小橙子][桌面歌词] 悬浮窗启动失败（权限被撤或服务启动被拒）');
         return;
       }
       // 原生 onCreate 会从自己的 prefs 恢复设置，这里补推是首帧保险
@@ -235,7 +235,7 @@ mixin _PlayerDesktop on _PlayerControllerBase {
     );
     if (!shown) {
       debugPrint(
-        '[易格][桌面歌词] 悬浮窗创建失败：检查 desktop_multi_window/window_manager 插件注册与窗口权限',
+        '[小橙子][桌面歌词] 悬浮窗创建失败：检查 desktop_multi_window/window_manager 插件注册与窗口权限',
       );
     } else {
       unawaited(_desktopLyrics.updateSettings(desktopLyricsSettings));
@@ -247,7 +247,7 @@ mixin _PlayerDesktop on _PlayerControllerBase {
 
   @override
   void _syncDesktopLyrics() {
-    // Android（易格方案）：整首歌词交给原生引擎（带去重），不再逐句推送。
+    // Android（小橙子方案）：整首歌词交给原生引擎（带去重），不再逐句推送。
     if (!isDesktopFormFactor) {
       _pushAndroidLyrics();
       _pushLockScreenLyrics();
@@ -279,7 +279,7 @@ mixin _PlayerDesktop on _PlayerControllerBase {
     );
   }
 
-  /// Android（易格方案）：整首歌词一次下发。
+  /// Android（小橙子方案）：整首歌词一次下发。
   ///
   /// 按 `songHash|行数|前3行文本` 去重——同一份歌词的重复同步（播放位置
   /// tick、显隐同步等都会经过这里）不重复推送；空歌词也下发（原生显示
@@ -330,7 +330,7 @@ mixin _PlayerDesktop on _PlayerControllerBase {
     if (enabled) {
       final hasPermission = await checkLockScreenLyricsPermission();
       if (!hasPermission) {
-        debugPrint('[易格][锁屏歌词] 开启失败：checkPermission=false');
+        debugPrint('[小橙子][锁屏歌词] 开启失败：checkPermission=false');
         lockScreenLyricsEnabled = false;
         await prefs.setBool(_lockScreenLyricsEnabledSettingKey, false);
         notifyListeners();
@@ -376,7 +376,7 @@ mixin _PlayerDesktop on _PlayerControllerBase {
     // 冷启动恢复时重新校验悬浮窗权限：若用户已在系统设置中撤销权限，自动回退开关避免状态失真。
     final hasPermission = await checkLockScreenLyricsPermission();
     if (!hasPermission) {
-      debugPrint('[易格][锁屏歌词] 冷启动恢复失败：悬浮窗权限已被撤销，自动关闭开关');
+      debugPrint('[小橙子][锁屏歌词] 冷启动恢复失败：悬浮窗权限已被撤销，自动关闭开关');
       lockScreenLyricsEnabled = false;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_lockScreenLyricsEnabledSettingKey, false);
@@ -501,8 +501,8 @@ mixin _PlayerDesktop on _PlayerControllerBase {
       return;
     }
     _syncLockScreenPlayState();
-    // Android（易格方案）：重锚时间基准并启停原生调度；播放中额外挂
-    // 30s 心跳校准（易格同款：防 Flutter 与原生两端时钟漂移）。
+    // Android（小橙子方案）：重锚时间基准并启停原生调度；播放中额外挂
+    // 30s 心跳校准（小橙子同款：防 Flutter 与原生两端时钟漂移）。
     if (!desktopLyricsEnabled) {
       _androidLyricHeartbeat?.cancel();
       _androidLyricHeartbeat = null;
@@ -529,7 +529,7 @@ mixin _PlayerDesktop on _PlayerControllerBase {
   }
 
   void _maybeSyncDesktopLyricFromPosition() {
-    // Android（易格方案）：原生引擎自调度刷新，无需按位置同步。
+    // Android（小橙子方案）：原生引擎自调度刷新，无需按位置同步。
     if (!isDesktopFormFactor) return;
     if (lyrics.isEmpty) return;
     final index = activeLyricIndex;
@@ -545,7 +545,7 @@ mixin _PlayerDesktop on _PlayerControllerBase {
 
   @override
   void _syncDesktopKaraokeProgress() {
-    // Android（易格方案）：无逐字卡拉OK填充（整行显示），无进度可推。
+    // Android（小橙子方案）：无逐字卡拉OK填充（整行显示），无进度可推。
     if (!isDesktopFormFactor) return;
     if (!_shouldShowDesktopLyrics || lyrics.isEmpty) return;
     final index = activeLyricIndex;
@@ -583,14 +583,14 @@ mixin _PlayerDesktop on _PlayerControllerBase {
       _desktopLyricsSettingsVersion,
     );
     debugPrint(
-      '[易格][桌面歌词] 设置已保存 opacity=${settings.opacity} '
+      '[小橙子][桌面歌词] 设置已保存 opacity=${settings.opacity} '
       'fontSize=${settings.fontSize}',
     );
     notifyListeners();
     await _desktopLyrics.updateSettings(settings);
   }
 
-  /// Android 桌面歌词（易格方案）设置落盘与回推：原生 applySettings
+  /// Android 桌面歌词（小橙子方案）设置落盘与回推：原生 applySettings
   /// 也会写一份自己的 prefs（服务重建时自恢复）。
   Future<void> updateAndroidLyricSettings(AndroidLyricSettings settings) async {
     androidLyricSettings = settings;
@@ -604,7 +604,7 @@ mixin _PlayerDesktop on _PlayerControllerBase {
       _androidLyricSettingsVersion,
     );
     debugPrint(
-      '[易格][桌面歌词] Android 设置已保存 fontSize=${settings.fontSize} '
+      '[小橙子][桌面歌词] Android 设置已保存 fontSize=${settings.fontSize} '
       'themeMode=${settings.themeMode}',
     );
     notifyListeners();
@@ -647,7 +647,7 @@ mixin _PlayerDesktop on _PlayerControllerBase {
       case 'lyricOffsetReset':
         unawaited(resetLyricOffset());
       default:
-        debugPrint('[易格][player] 未知桌面歌词播控指令: $action');
+        debugPrint('[小橙子][player] 未知桌面歌词播控指令: $action');
     }
   }
 
@@ -663,7 +663,7 @@ mixin _PlayerDesktop on _PlayerControllerBase {
     );
   }
 
-  /// Android 锁定（易格语义：完全穿透 + 背景透明，悬浮窗上无按钮）。
+  /// Android 锁定（小橙子语义：完全穿透 + 背景透明，悬浮窗上无按钮）。
   Future<void> setAndroidLyricLocked(bool locked) async {
     if (androidLyricSettings.locked == locked) return;
     await updateAndroidLyricSettings(

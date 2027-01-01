@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 echo ============================================
-echo   易格音乐 (E-Cells Music) - APK 构建工具
+echo   小橙子音乐 (XiaoChengzi Music) - APK 构建工具
 echo ============================================
 echo.
 

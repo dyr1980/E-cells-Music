@@ -41,7 +41,7 @@ import androidx.core.content.ContextCompat
 import java.lang.ref.WeakReference
 
 /**
- * 桌面歌词悬浮窗服务 —— 移植自易格音乐（E-cells-Music）LyricOverlayService.java。
+ * 桌面歌词悬浮窗服务 —— 移植自小橙子音乐（E-cells-Music）LyricOverlayService.java。
  *
  * 与旧版（逐句/逐字 IPC 推送 + 前台隐藏自愈）的根本区别：
  * - **原生歌词引擎**：Flutter 侧整首歌词一次性下发（loadLyrics），本服务用
@@ -50,7 +50,7 @@ import java.lang.ref.WeakReference
  * - **常显**：开启即显示（含应用在前台），关闭即隐藏停服；没有前后台切换
  *   隐藏/重建那套机制。
  * - **无悬浮窗按钮**：锁定（=完全触摸穿透 + 背景透明）、关闭、宽度全部由
- *   设置页操作，与易格一致。
+ *   设置页操作，与小橙子一致。
  */
 class LyricsOverlayService : Service() {
 
@@ -59,7 +59,7 @@ class LyricsOverlayService : Service() {
         // 沿用时音旧通知 ID/渠道 ID：升级安装不会残留两条"桌面歌词"通知/渠道。
         private const val NOTIFICATION_ID = 9001
         private const val CHANNEL_ID = "shiyin_music.lyric_overlay"
-        // 与易格同名（旧版时音是 lyrics_overlay_prefs，带 s；两文件互不影响，
+        // 与小橙子同名（旧版时音是 lyrics_overlay_prefs，带 s；两文件互不影响，
         // 旧文件自然废弃）。注意别拼错。
         private const val PREFS_NAME = "lyric_overlay_prefs"
 
@@ -70,7 +70,7 @@ class LyricsOverlayService : Service() {
             "#FFFFFF", "#E0E0E0", "#FFCA28", "#00E5FF", "#69F0AE", "#FF4081", "#B388FF"
         )
 
-        // 提前唤醒量：给车机 CPU 留 UI 渲染准备时间（易格同值）。
+        // 提前唤醒量：给车机 CPU 留 UI 渲染准备时间（小橙子同值）。
         private const val RENDER_ADVANCE_MS = 40L
         private const val MIN_POLL_MS = 16L
 
@@ -82,7 +82,7 @@ class LyricsOverlayService : Service() {
         private const val SENSOR_DARK_THRESHOLD_MIN = 5f
         private const val SENSOR_DARK_THRESHOLD_MAX = 1000f
 
-        /** 运行中实例（MainActivity 不经绑定直接调用公开方法，易格同构）。 */
+        /** 运行中实例（MainActivity 不经绑定直接调用公开方法，小橙子同构）。 */
         @Volatile
         private var instanceRef: WeakReference<LyricsOverlayService>? = null
 
@@ -319,7 +319,7 @@ class LyricsOverlayService : Service() {
             handler.post {
                 Toast.makeText(
                     this,
-                    "请在系统设置 -> 应用权限中允许易格音乐显示悬浮窗",
+                    "请在系统设置 -> 应用权限中允许小橙子音乐显示悬浮窗",
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -609,7 +609,7 @@ class LyricsOverlayService : Service() {
         l2.isSelected = true
     }
 
-    // ── 设置应用（易格哨兵语义：非法/未变值不落盘不刷新）──
+    // ── 设置应用（小橙子哨兵语义：非法/未变值不落盘不刷新）──
 
     fun applySettings(
         newLightColorIndex: Int,
@@ -1088,7 +1088,7 @@ class LyricsOverlayService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_lyrics_on)
-            .setContentTitle("易格音乐 桌面歌词")
+            .setContentTitle("小橙子音乐 桌面歌词")
             .setContentText("桌面歌词正在运行")
             .setContentIntent(pending)
             .setShowWhen(false)

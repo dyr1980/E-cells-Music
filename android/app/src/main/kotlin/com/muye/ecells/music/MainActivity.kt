@@ -47,7 +47,7 @@ class MainActivity : AudioServiceActivity() {
     private var desktopLyricsChannel: MethodChannel? = null
     private var lockScreenLyricsChannel: MethodChannel? = null
     // 语音点歌（系统助手/车机语音）：冷启动时 Flutter 引擎尚未就绪，
-    // query 先暂存在原生侧，Dart 侧 init 完成后经 ready 冲刷（易格同构）。
+    // query 先暂存在原生侧，Dart 侧 init 完成后经 ready 冲刷（小橙子同构）。
     private var voiceSearchChannel: MethodChannel? = null
     private var voiceSearchDartReady = false
     private var pendingVoiceSearchQuery: String? = null
@@ -455,7 +455,7 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
 
-        // 桌面歌词（易格方案）：服务实例驱动，不再经 intent action 派发。
+        // 桌面歌词（小橙子方案）：服务实例驱动，不再经 intent action 派发。
         // Flutter 侧整首歌词一次下发（loadLyrics），原生引擎自算当前句。
         desktopLyricsChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -480,7 +480,7 @@ class MainActivity : AudioServiceActivity() {
                             result.error("no_permission", "No overlay permission", null)
                             return@setMethodCallHandler
                         }
-                        // 易格模式：起前台服务 + 300ms 延迟建窗（给 startForeground
+                        // 小橙子模式：起前台服务 + 300ms 延迟建窗（给 startForeground
                         // 留落地时间）。服务可能因重建而 instance 为空，延迟到
                         // handler 里再取实例。
                         runCatching {
@@ -530,7 +530,7 @@ class MainActivity : AudioServiceActivity() {
                         result.success(null)
                     }
                     "updateSettings" -> {
-                        // 易格字段集 + 哨兵语义：非法/缺省值不覆盖当前值
+                        // 小橙子字段集 + 哨兵语义：非法/缺省值不覆盖当前值
                         //（见 LyricsOverlayService.applySettings）。
                         val lightColorIndex = call.argument<Number>("lightColorIndex")?.toInt() ?: -1
                         val darkColorIndex = call.argument<Number>("darkColorIndex")?.toInt() ?: -1
@@ -1196,7 +1196,7 @@ class MainActivity : AudioServiceActivity() {
     private fun handleVoiceSearchIntent(intent: Intent?) {
         if (intent?.action != MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) return
         // query 优先级：SearchManager.QUERY → 自定义 "query" extra →
-        // artist + title 组合（易格同构）。
+        // artist + title 组合（小橙子同构）。
         var query = intent.getStringExtra(SearchManager.QUERY)
         if (query.isNullOrBlank()) {
             query = intent.getStringExtra("query")
@@ -1495,7 +1495,7 @@ class MainActivity : AudioServiceActivity() {
 
     private fun enqueueApkDownload(url: String, fileName: String) {
         val request = DownloadManager.Request(Uri.parse(url))
-            .setTitle("易格音乐 更新包")
+            .setTitle("小橙子音乐 更新包")
             .setDescription("正在下载新版本")
             .setMimeType("application/vnd.android.package-archive")
             .setAllowedOverMetered(true)

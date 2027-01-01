@@ -353,7 +353,7 @@ mixin _PlayerLyrics on _PlayerControllerBase {
     notifyListeners();
     _syncDesktopLyrics();
     _syncDesktopKaraokeProgress();
-    // Android（易格方案）：歌词文本没变（去重不会重发），但锚点位置必须
+    // Android（小橙子方案）：歌词文本没变（去重不会重发），但锚点位置必须
     // 按新偏移重算——原生引擎的 lyricPosition 语义 = Flutter 推来的
     // 锚点 + 悬浮窗自己的 lyricOffsetMs，重锚后当前句立即按新偏移对齐。
     if (!isDesktopFormFactor && desktopLyricsEnabled) {
@@ -405,7 +405,7 @@ mixin _PlayerLyrics on _PlayerControllerBase {
         }
       }
     } catch (error) {
-      debugPrint('[易格][歌词] 歌词进度偏移恢复失败（跳过）: $error');
+      debugPrint('[小橙子][歌词] 歌词进度偏移恢复失败（跳过）: $error');
     }
   }
 

@@ -145,7 +145,7 @@ const _desktopLyricsSettingsVersion = 2;
 // "对角交错"突变成"两行居中"。
 const _desktopLyricsAlignmentMigratedKey =
     'settings.desktop_lyrics_alignment_migrated';
-// Android 桌面歌词（易格方案）设置：独立于 PC 的 desktop_lyrics_settings。
+// Android 桌面歌词（小橙子方案）设置：独立于 PC 的 desktop_lyrics_settings。
 // 版本号机制同上：版本不符丢弃旧 JSON 用代码默认，防止旧默认复活。
 const _androidLyricSettingsKey = 'settings.android_lyric_settings';
 const _androidLyricSettingsVersionKey = 'settings.android_lyric_settings_version';
@@ -156,7 +156,7 @@ const _lockScreenLyricSettingsKey = 'settings.lock_screen_lyric_settings';
 const _lockScreenLyricSettingsVersionKey =
     'settings.lock_screen_lyric_settings_version';
 const _lockScreenLyricSettingsVersion = 1;
-// 语音搜歌模式（易格同款）：all = 搜索结果全部入队播放 / first = 仅播首曲
+// 语音搜歌模式（小橙子同款）：all = 搜索结果全部入队播放 / first = 仅播首曲
 // （插到当前曲目之后，不动原队列）。
 const _voiceSearchModeSettingKey = 'settings.voice_search_mode';
 const _smartQualitySettingKey = 'settings.smart_quality_enabled';
@@ -237,7 +237,7 @@ class PlayerController extends _PlayerControllerBase
             ? _networkRecoveryPosition
             : null;
         _cancelNetworkRecovery();
-        debugPrint('[易格][player] 网络已恢复，自动重播: ${song.title}');
+        debugPrint('[小橙子][player] 网络已恢复，自动重播: ${song.title}');
         unawaited(
           playSong(
             song,
@@ -273,7 +273,7 @@ class PlayerController extends _PlayerControllerBase
       _emitPosition();
     });
     // Send timing anchors; PC animates karaoke progress at display refresh.
-    // Android（易格方案）整首歌词已交原生引擎自调度，无需逐帧推送。
+    // Android（小橙子方案）整首歌词已交原生引擎自调度，无需逐帧推送。
     SchedulerBinding.instance.addPersistentFrameCallback((_) {
       // 控制器销毁后持久帧回调仍会被调度，直接跳过避免访问已释放状态。
       if (_disposed) return;
@@ -541,7 +541,7 @@ abstract class _PlayerControllerBase extends ChangeNotifier {
   final MusicAudioHandler _audioHandler;
   final AudioEffectsService _audioEffects = AudioEffectsService();
   final DesktopLyricsService _desktopLyrics = DesktopLyricsService();
-  // Android 桌面歌词（易格方案）通道客户端；PC 走上面的 Windows 桥接门面。
+  // Android 桌面歌词（小橙子方案）通道客户端；PC 走上面的 Windows 桥接门面。
   final AndroidLyricService _androidLyric = AndroidLyricService();
   // Android 锁屏歌词通道客户端（独立开关与全屏锁屏滚动歌词）。
   final LockScreenLyricService _lockScreenLyric = LockScreenLyricService();
@@ -613,7 +613,7 @@ abstract class _PlayerControllerBase extends ChangeNotifier {
   String? _handlingCompletedHash;
   String? _precachedForSongHash;
   bool _isPrecaching = false;
-  // Android 桌面歌词（易格方案）：常显模式没有前后台切换隐藏，也就不需要
+  // Android 桌面歌词（小橙子方案）：常显模式没有前后台切换隐藏，也就不需要
   // _isAppForeground / 预览开关那套状态（已随旧方案一并移除）。
   Duration? _pendingIdlePosition;
   Duration? _pendingInitialPosition;
@@ -775,7 +775,7 @@ abstract class _PlayerControllerBase extends ChangeNotifier {
   // PC（Windows/Linux）桌面歌词设置（现 PC 专用模型）。
   DesktopLyricsSettings desktopLyricsSettings = const DesktopLyricsSettings();
 
-  // Android 桌面歌词（易格方案）设置与通道客户端。
+  // Android 桌面歌词（小橙子方案）设置与通道客户端。
   AndroidLyricSettings androidLyricSettings = const AndroidLyricSettings();
 
   // Android 锁屏歌词独立开关与设置。
@@ -783,7 +783,7 @@ abstract class _PlayerControllerBase extends ChangeNotifier {
   LockScreenLyricSettings lockScreenLyricSettings =
       const LockScreenLyricSettings();
 
-  /// 语音搜歌模式（易格同款）：'all' = 全部结果 / 'first' = 仅播首曲。
+  /// 语音搜歌模式（小橙子同款）：'all' = 全部结果 / 'first' = 仅播首曲。
   String voiceSearchMode = 'all';
 
   /// 用户音量（0..1）：UI 滑杆/快捷键的唯一真相源。
@@ -808,7 +808,7 @@ abstract class _PlayerControllerBase extends ChangeNotifier {
   bool _lastBluetoothPlaying = false;
   int _lastDesktopLyricIndex = -1;
 
-  // Android 桌面歌词（易格方案）：整首歌词下发的去重键
+  // Android 桌面歌词（小橙子方案）：整首歌词下发的去重键
   // （songHash|行数|前3行文本），换歌/歌词重载时清空；播放中每 30s 心跳
   // 校准一次原生时钟锚点（防两端时钟漂移）。
   String _lastAndroidLyricKey = '';

@@ -1,0 +1,360 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+小橙子音乐（XiaoChengzi Music）品牌与版本一键套用脚本。
+
+用法（在仓库根目录）：
+    1) 先用原作者仓库的全部文件覆盖本仓库（.git 目录不要动）；
+    2) 执行：python apply_brand.py --version 2.0.6
+    3) 检查 git diff 后提交、打 tag：git tag v2.0.6 && git push origin v2.0.6
+
+脚本只做三类事：
+  * 把原作者的品牌 / 仓库地址 / 附件前缀替换成小橙子音乐；
+  * 把 App / 安装包 / 脚本里的版本号统一成你指定的版本；
+  * 调整 Android 构建工作流的签名步骤，兼容你自己的 Secrets 命名。
+
+不碰：Android 包名 com.muye.ecells.music、Rust crate、Go module、
+缓存目录 shiyin_*、数据迁移 key、签名别名默认值 shiyin —— 这些是升级
+兼容性的命根子，改了会导致无法覆盖安装或丢数据。
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+# ============================================================
+# 品牌配置（要改品牌只改这里）
+# ============================================================
+APP_NAME_CN = "小橙子音乐"
+APP_NAME_EN = "XiaoChengziMusic"      # 用于 Windows 数据目录 / 安装目录 / exe 名
+ASSET_PREFIX = "xcz-music"            # Release 附件前缀（更新器只认后缀，前缀可自定义）
+REPO_OWNER = "dyr1980"
+REPO_NAME = "E-cells-Music"
+REPO_URL = f"https://github.com/{REPO_OWNER}/{REPO_NAME}"
+APPID_GUID = "A7D2F4C1-6B3E-4E9A-8C5D-1F2E3A4B6C70"
+DEFAULT_VERSION = "2.0.6"
+
+SKIP_DIRS = {".git", "build", "dist", "node_modules", ".dart_tool", ".idea", ".vscode"}
+SKIP_NAMES = {"apply_brand.py", "pubspec.lock", "package-lock.json", "pnpm-lock.yaml", "go.sum"}
+BINARY_EXTS = {
+    ".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".icns", ".ttf", ".otf",
+    ".woff", ".woff2", ".jar", ".apk", ".exe", ".zip", ".so", ".dll", ".a",
+    ".keystore", ".jks", ".pdf", ".mp3", ".mp4", ".wav", ".bin", ".dat",
+}
+
+# 顺序有讲究：先长后短、先 URL 后裸串，避免 URL 被误伤。
+REPLACEMENTS: list[tuple[str, str]] = [
+    # 关于页保留你的专属标语
+    ("'懂你的每一首热爱'", "'小橙子，懂你的每一首热爱'"),
+    # 仓库地址 / 主页
+    ("https://github.com/e-cells/E-cells-Music", REPO_URL),
+    ("https://e-cells.github.io/E-cells-Music/", REPO_URL),
+    ("https://github.com/ecells-music", REPO_URL),
+    ("github.com/e-cells/E-cells-Music", f"github.com/{REPO_OWNER}/{REPO_NAME}"),
+    ("e-cells/E-cells-Music", f"{REPO_OWNER}/{REPO_NAME}"),
+    ("githubRepoOwner = 'e-cells'", f"githubRepoOwner = '{REPO_OWNER}'"),
+    ('GitHubRepoOwner       = "e-cells"', f'GitHubRepoOwner       = "{REPO_OWNER}"'),
+    # 中文品牌
+    ("易格音乐", APP_NAME_CN),
+    ("易格", "小橙子"),
+    # 英文品牌 / 类名 / 可执行文件名 / 数据目录
+    ("ECells.Music.Windows", "XiaoChengzi.Music.Windows"),
+    ("ECellsMusic", APP_NAME_EN),
+    ("(E-Cells Music)", f"({APP_NAME_EN.replace('Music', ' Music')})"),
+    ("E-Cells Music", APP_NAME_EN.replace("Music", " Music")),
+    ("e-cells · GPL-3.0", f"{APP_NAME_CN} · GPL-3.0"),
+    # 附件 / 安装包 / 目录前缀（APK 是 e-cells-music-，Windows 是 ecells-music-）
+    ("e-cells-music", ASSET_PREFIX),
+    ("ecells-music", ASSET_PREFIX),
+    # Windows 安装器 AppId（与原版互不覆盖）
+    ("8E3C6A2D-5B91-4E7C-9D4A-2F1A8B6E4C01", APPID_GUID),
+]
+
+
+def version_code(version: str) -> int:
+    parts = version.strip().lstrip("vV").split(".")
+    if len(parts) != 3 or not all(p.isdigit() for p in parts):
+        raise SystemExit(f"版本号格式应为 X.Y.Z，收到：{version}")
+    major, minor, patch = (int(p) for p in parts)
+    if minor >= 1000 or patch >= 1000:
+        raise SystemExit("minor / patch 必须小于 1000（versionCode 规则 major*1000000+minor*1000+patch）")
+    return major * 1000000 + minor * 1000 + patch
+
+
+def iter_text_files(root: Path):
+    for path in sorted(root.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(root)
+        if any(part in SKIP_DIRS for part in rel.parts):
+            continue
+        if path.name in SKIP_NAMES:
+            continue
+        if path.suffix.lower() in BINARY_EXTS:
+            continue
+        try:
+            data = path.read_bytes()
+        except OSError:
+            continue
+        if b"\x00" in data[:4096]:
+            continue
+        yield path
+
+
+def replace_brand(text: str) -> tuple[str, int]:
+    changed = 0
+    for old, new in REPLACEMENTS:
+        if old in text:
+            changed += text.count(old)
+            text = text.replace(old, new)
+    return text, changed
+
+
+def read_text_keep_newlines(path: Path) -> str:
+    with open(path, "r", encoding="utf-8", newline="") as f:
+        return f.read()
+
+
+def write_text_keep_newlines(path: Path, text: str) -> None:
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+
+
+def sub_once(path: Path, pattern: str, repl: str, flags: int = 0) -> bool:
+    if not path.exists():
+        return False
+    src = read_text_keep_newlines(path)
+    dst, n = re.subn(pattern, repl, src, count=1, flags=flags)
+    if n and dst != src:
+        write_text_keep_newlines(path, dst)
+        return True
+    return False
+
+
+def apply_version(root: Path, version: str) -> list[str]:
+    code = version_code(version)
+    touched: list[str] = []
+
+    def mark(rel: str, ok: bool):
+        if ok:
+            touched.append(rel)
+
+    # pubspec.yaml
+    rel = "pubspec.yaml"
+    mark(rel, sub_once(root / rel, r"(?m)^version:\s*[^\s#]+", f"version: {version}+{code}"))
+
+    # Flutter AppConfig
+    rel = "lib/config/app_config.dart"
+    p = root / rel
+    ok = sub_once(p, r"appVersion\s*=\s*'[^']*'", f"appVersion = '{version}'")
+    ok |= sub_once(p, r"appVersionCode\s*=\s*'[^']*'", f"appVersionCode = '{code}'")
+    ok |= sub_once(
+        p,
+        r"semverToCode 与 docs/release-process\.md）。[0-9.]+ → [0-9]+。",
+        f"semverToCode 与 docs/release-process.md）。{version} → {code}。",
+    )
+    mark(rel, ok)
+
+    # Windows config.go
+    rel = "windows-app/internal/config/config.go"
+    p = root / rel
+    ok = sub_once(p, r'AppVersion\s*=\s*"[^"]*"', f'AppVersion     = "{version}"')
+    ok |= sub_once(p, r"AppVersionCode\s*=\s*\d+", f"AppVersionCode = {code}")
+    mark(rel, ok)
+
+    # PowerShell 构建脚本默认版本
+    for rel in (
+        "windows-app/scripts/build_windows.ps1",
+        "windows-app/scripts/build_installer.ps1",
+    ):
+        mark(rel, sub_once(root / rel, r'\[string\]\$Version = "[^"]*"', f'[string]$Version = "{version}"'))
+
+    # Inno Setup
+    rel = "windows-app/installer/setup.iss"
+    p = root / rel
+    ok = sub_once(p, r'#define AppVersion "[^"]*"', f'#define AppVersion "{version}"')
+    ok |= sub_once(p, r"/DAppVersion=[0-9.]+", f"/DAppVersion={version}")
+    ok |= sub_once(p, r"[a-z-]+-v[0-9.]+-windows-x64\.exe", f"{ASSET_PREFIX}-v{version}-windows-x64.exe")
+    mark(rel, ok)
+
+    # NSIS
+    rel = "windows-app/installer/setup.nsi"
+    p = root / rel
+    ok = sub_once(p, r'!define VERSION "[^"]*"', f'!define VERSION "{version}"')
+    ok |= sub_once(p, r"/DVERSION=[0-9.]+", f"/DVERSION={version}")
+    ok |= sub_once(p, r"[a-z-]+-v[0-9.]+-windows-x64\.exe", f"{ASSET_PREFIX}-v{version}-windows-x64.exe")
+    mark(rel, ok)
+
+    # Windows manifest 版本
+    rel = "windows-app/scripts/gen_win_icon.go"
+    mark(rel, sub_once(root / rel, r'version="[0-9]+\.[0-9]+\.[0-9]+\.0"', f'version="{version}.0"'))
+
+    # Windows 前端 package.json 版本（仅展示/元数据）
+    rel = "windows-app/frontend/package.json"
+    mark(rel, sub_once(root / rel, r'("version":\s*)"[^"]*"', rf'\g<1>"{version}"'))
+
+    # 前端关于页兜底版本号
+    rel = "windows-app/frontend/src/pages/LibraryViews.tsx"
+    mark(rel, sub_once(root / rel, r"(appMeta\?\.version \|\| ')[^']*(')", rf"\g<1>{version}\g<2>"))
+
+    return touched
+
+
+SIGNING_STEP = """      - name: Prepare release signing
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          PW="${KEYSTORE_PASSWORD:-$STORE_PASSWORD}"
+          ALIAS="${KEY_ALIAS:-}"
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$PW" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/app/release.keystore
+            if [ -z "$ALIAS" ]; then
+              ALIAS=$(keytool -J-Duser.language=en -list -keystore android/app/release.keystore -storepass "$PW" 2>/dev/null | awk -F, '/PrivateKeyEntry/ {print $1; exit}' | xargs || true)
+            fi
+            [ -n "$ALIAS" ] || ALIAS=shiyin
+            cat > android/key.properties <<EOF
+          storeFile=release.keystore
+          storePassword=$PW
+          keyAlias=$ALIAS
+          keyPassword=$PW
+          EOF
+            echo "Using release keystore from secrets (alias=$ALIAS)."
+          else
+            echo "RELEASE_KEYSTORE_BASE64/PASSWORD not set; falling back to debug signing."
+          fi
+
+"""
+
+
+DOC_VERSION_FILES = [
+    "README.md",
+    "RELEASE.md",
+    "docs/release-process.md",
+    "docs/index.html",
+    "windows-app/README.md",
+]
+
+
+def sync_docs_version(root: Path, upstream_version: str, version: str) -> list[str]:
+    """把文档里的「上游当前版本号」换成你的版本号（历史旧版本号保持不动）。"""
+    if not upstream_version or upstream_version == version:
+        return []
+    touched: list[str] = []
+    for rel in DOC_VERSION_FILES:
+        p = root / rel
+        if not p.exists():
+            continue
+        src = read_text_keep_newlines(p)
+        if upstream_version not in src:
+            continue
+        write_text_keep_newlines(p, src.replace(upstream_version, version))
+        touched.append(rel)
+    return touched
+
+
+def patch_workflow(root: Path) -> list[str]:
+    """让原作者的 build-android.yml 兼容本仓库的 Secrets 命名。"""
+    rel = ".github/workflows/build-android.yml"
+    p = root / rel
+    if not p.exists():
+        print(f"!! 缺少 {rel}，请确认已用原作者文件覆盖。", file=sys.stderr)
+        return []
+    src = read_text_keep_newlines(p)
+
+    # 已经是兼容版本就跳过
+    if "RELEASE_STORE_PASSWORD" in src and "keytool -J-Duser.language=en" in src:
+        return []
+
+    pattern = re.compile(
+        r"      - name: Prepare release signing\n.*?(?=      - name: Build release APK)",
+        re.S,
+    )
+    dst, n = pattern.subn(lambda _m: SIGNING_STEP, src, count=1)
+    if n == 1:
+        write_text_keep_newlines(p, dst)
+        return [rel]
+    print(f"!! {rel} 中未找到原始的签名步骤，请手动检查。", file=sys.stderr)
+    return []
+
+
+def check_required_files(root: Path) -> list[str]:
+    required = [
+        "pubspec.yaml",
+        "lib/config/app_config.dart",
+        "lib/ui/pages/about_page.dart",
+        "windows-app/internal/config/config.go",
+        ".github/workflows/publish-release.yml",
+        ".github/workflows/build-android.yml",
+    ]
+    return [rel for rel in required if not (root / rel).exists()]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="套用小橙子音乐品牌 / 版本 / 更新仓库")
+    parser.add_argument("--version", default=DEFAULT_VERSION, help=f"应用版本 X.Y.Z（默认 {DEFAULT_VERSION}）")
+    parser.add_argument("--root", default=".", help="仓库根目录（默认当前目录）")
+    args = parser.parse_args()
+
+    root = Path(args.root).resolve()
+    missing = check_required_files(root)
+    if missing:
+        print("缺少以下文件，请先把原作者仓库的全部文件复制过来（保留 .git）：", file=sys.stderr)
+        for rel in missing:
+            print(f"  - {rel}", file=sys.stderr)
+        return 1
+
+    version = args.version.strip().lstrip("vV")
+
+    upstream_version = ""
+    pubspec = root / "pubspec.yaml"
+    if pubspec.exists():
+        m = re.search(r"(?m)^version:\s*([0-9]+\.[0-9]+\.[0-9]+)", read_text_keep_newlines(pubspec))
+        if m:
+            upstream_version = m.group(1)
+
+    changed_files: list[str] = []
+    total_replacements = 0
+
+    for path in iter_text_files(root):
+        try:
+            src = read_text_keep_newlines(path)
+        except (UnicodeDecodeError, OSError):
+            continue
+        dst, count = replace_brand(src)
+        if count and dst != src:
+            write_text_keep_newlines(path, dst)
+            changed_files.append(str(path.relative_to(root)))
+            total_replacements += count
+
+    version_files = apply_version(root, version)
+    doc_files = sync_docs_version(root, upstream_version, version)
+    workflow_files = patch_workflow(root)
+
+    print(f"版本：v{version}（versionCode {version_code(version)}）")
+    print(f"品牌替换：{total_replacements} 处，涉及 {len(changed_files)} 个文件")
+    for rel in changed_files:
+        print(f"  ~ {rel}")
+    if version_files:
+        print("版本文件：")
+        for rel in version_files:
+            print(f"  ~ {rel}")
+    if doc_files:
+        print("文档版本号：")
+        for rel in doc_files:
+            print(f"  ~ {rel}")
+    if workflow_files:
+        print("签名兼容：")
+        for rel in workflow_files:
+            print(f"  ~ {rel}")
+    print("\n完成。请检查 git diff，确认无误后提交并打 tag。")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

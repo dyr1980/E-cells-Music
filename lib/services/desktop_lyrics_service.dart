@@ -43,7 +43,7 @@ class DesktopLyricsSettings {
   // 双行默认左右分离（split）、单行等价居中。
   //
   // 注意：这是 **PC（Windows/Linux）专用** 模型；Android 悬浮窗已切换为
-  // 易格音乐方案（见 android_lyric_service.dart 的 AndroidLyricSettings），
+  // 小橙子音乐方案（见 android_lyric_service.dart 的 AndroidLyricSettings），
   // 两套设置互不影响、各自持久化。
 
   /// 字号允许范围：设置页滑杆与悬浮窗快捷菜单共用的唯一定义处。
@@ -275,7 +275,7 @@ class DesktopLyricsColorScheme {
 /// **PC（Windows/Linux）桌面歌词**服务：桌面形态悬浮窗桥接
 /// （desktop_multi_window + window_manager）。
 ///
-/// Android 悬浮窗已切换为易格音乐方案，走
+/// Android 悬浮窗已切换为小橙子音乐方案，走
 /// [AndroidLyricService]（android_lyric_service.dart）；
 /// 本类不再包含 Android 分支。
 class DesktopLyricsService {

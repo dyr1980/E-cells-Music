@@ -279,7 +279,7 @@ void main() {
 
   group('DesktopLyricsService PlaybackAction', () {
     // Android MethodChannel 分支（controlPlayback 回调 / transient hide /
-    // show 自带歌词缓存）已随"易格方案"桌面歌词移植整体移除——现由
+    // show 自带歌词缓存）已随"小橙子方案"桌面歌词移植整体移除——现由
     // AndroidLyricService 承担，契约测试见
     // test/controllers/player_desktop_lyrics_cache_test.dart。
     test('支持注册与注销 setSettingsChangedHandler 与 setOpenSettingsHandler', () {

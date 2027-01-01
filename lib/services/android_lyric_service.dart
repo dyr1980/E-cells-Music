@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// Android 桌面歌词主题模式（移植自易格音乐）。
+/// Android 桌面歌词主题模式（移植自小橙子音乐）。
 ///
 /// - [light]/[dark]：固定浅/深色配色。
 /// - [system]：跟随系统深色模式（原生侧有配置广播 + 轮询双兜底）。
@@ -32,18 +32,18 @@ class AndroidLyricAlignment {
   static const List<String> values = [left, center, right];
 }
 
-/// Android 桌面歌词设置（移植自易格音乐的字段集与默认值）。
+/// Android 桌面歌词设置（移植自小橙子音乐的字段集与默认值）。
 ///
 /// 与 PC（Windows/Linux）的 [DesktopLyricsSettings] 是两套独立模型：
-/// 易格方案是"浅/深两套 7 色 + 主题模式切换"而非自由取色，且多了
+/// 小橙子方案是"浅/深两套 7 色 + 主题模式切换"而非自由取色，且多了
 /// 描边/宽度百分比/对齐/悬浮窗时间偏移。持久化于
 /// `settings.android_lyric_settings`（JSON + 版本号）。
 class AndroidLyricSettings {
-  /// 字号允许范围（易格同值：5-36sp）。
+  /// 字号允许范围（小橙子同值：5-36sp）。
   static const double fontSizeMin = 5.0;
   static const double fontSizeMax = 36.0;
 
-  /// 悬浮窗宽度占屏幕宽度百分比范围。易格 UI 标 1-100，但原生 applySettings
+  /// 悬浮窗宽度占屏幕宽度百分比范围。小橙子 UI 标 1-100，但原生 applySettings
   /// 实际钳制 10-100，两处统一为 10-100。
   static const int widthPercentMin = 10;
   static const int widthPercentMax = 100;
@@ -60,7 +60,7 @@ class AndroidLyricSettings {
   static const int sensorDarkThresholdMax = 1000;
   static const int sensorDarkThresholdStep = 5;
 
-  // 出厂默认（易格同值）：色板索引 0、跟随系统、字号 18、双行、
+  // 出厂默认（小橙子同值）：色板索引 0、跟随系统、字号 18、双行、
   // 全宽、无描边、居中、无偏移。
   static const int defaultLightColorIndex = 0;
   static const int defaultDarkColorIndex = 0;
@@ -118,7 +118,7 @@ class AndroidLyricSettings {
   final double fontSize;
   final bool doubleLine;
 
-  /// 锁定（易格语义）：完全触摸穿透 + 背景透明，锁定期间无法拖动，
+  /// 锁定（小橙子语义）：完全触摸穿透 + 背景透明，锁定期间无法拖动，
   /// 解锁/关闭只能回设置页操作。
   final bool locked;
   final int widthPercent;
@@ -258,7 +258,7 @@ class AndroidLyricSettings {
 /// - [show]/[hide]：开启/关闭（起停前台服务 + 建移悬浮窗）。
 /// - [loadLyrics]：整首歌词一次下发，原生引擎自算当前句。
 /// - [setPlaybackState]/[seekTo]/[calibratePosition]：播放锚点控制。
-/// - [updateSettings]：易格字段集。
+/// - [updateSettings]：小橙子字段集。
 class AndroidLyricService {
   static const MethodChannel _channel = MethodChannel('shiyin_music/desktop_lyrics');
 

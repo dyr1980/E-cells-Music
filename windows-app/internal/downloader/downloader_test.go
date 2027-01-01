@@ -109,7 +109,7 @@ func TestChunkedDownloadIntegrity(t *testing.T) {
 }
 
 func TestSingleStreamFallbackWhenNoRange(t *testing.T) {
-	payload := bytes.Repeat([]byte("ECellsMusicAudio"), 1024)
+	payload := bytes.Repeat([]byte("XiaoChengziMusicAudio"), 1024)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodHead {
 			w.WriteHeader(http.StatusMethodNotAllowed)

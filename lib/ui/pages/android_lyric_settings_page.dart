@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../../controllers/player_controller.dart';
 import '../../services/android_lyric_service.dart';
 
-/// Android 桌面歌词（易格方案）设置页。
+/// Android 桌面歌词（小橙子方案）设置页。
 ///
-/// 选项集与易格音乐一致：主题模式（含光感）、浅/深色板各 7 色、字号、
+/// 选项集与小橙子音乐一致：主题模式（含光感）、浅/深色板各 7 色、字号、
 /// 双行、描边、对齐、宽度百分比、悬浮窗时间微调、锁定。悬浮窗开启期间
 /// 所有调整实时生效——悬浮窗本身就是预览，无需预览卡片。
 class AndroidLyricSettingsPage extends StatefulWidget {
@@ -231,7 +231,7 @@ class _AndroidLyricSettingsPageState extends State<AndroidLyricSettingsPage> {
               value: _settings.lyricOffsetMs.toDouble(),
               min: AndroidLyricSettings.lyricOffsetMsMin.toDouble(),
               max: AndroidLyricSettings.lyricOffsetMsMax.toDouble(),
-              // 0-2000ms 步进 50（易格同值）。
+              // 0-2000ms 步进 50（小橙子同值）。
               divisions: AndroidLyricSettings.lyricOffsetMsMax ~/
                   AndroidLyricSettings.lyricOffsetStepMs,
               label: _offsetLabel(_settings.lyricOffsetMs),
@@ -244,7 +244,7 @@ class _AndroidLyricSettingsPageState extends State<AndroidLyricSettingsPage> {
     );
   }
 
-  /// 偏移文案：0 显示"无"，否则显示毫秒（易格是 0-2000 正向微调；
+  /// 偏移文案：0 显示"无"，否则显示毫秒（小橙子是 0-2000 正向微调；
   /// 需要歌词延后时用应用内逐曲偏移）。
   String _offsetLabel(int ms) => ms == 0 ? '无' : '$ms ms';
 

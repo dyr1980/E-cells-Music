@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$Version = "2.3.0",
+    [string]$Version = "2.0.6",
     [switch]$SkipFrontend,
     [switch]$SkipInstaller,
     [switch]$UseSystemGo
@@ -13,7 +13,7 @@ $DistDir = Join-Path $Root "dist"
 $Go120Cache = Join-Path $env:LOCALAPPDATA "ecells-go120"
 $Go120Exe = Join-Path $Go120Cache "go\bin\go.exe"
 
-Write-Host "=== 易格音乐 Windows 端三架构极小化构建 (v$Version) ===" -ForegroundColor Cyan
+Write-Host "=== 小橙子音乐 Windows 端三架构极小化构建 (v$Version) ===" -ForegroundColor Cyan
 
 # 1. Build embedded frontend
 if (-not $SkipFrontend) {
@@ -99,7 +99,7 @@ try {
     $BuiltExes = @()
     Write-Host "[4/5] 交叉编译三架构单文件可执行程序..." -ForegroundColor Yellow
     foreach ($t in $Targets) {
-        $OutExe = Join-Path $DistDir ("ecells-music-v{0}-windows-{1}.exe" -f $Version, $t.Label)
+        $OutExe = Join-Path $DistDir ("xcz-music-v{0}-windows-{1}.exe" -f $Version, $t.Label)
         $env:GOOS = "windows"
         $env:GOARCH = $t.Arch
         $env:CGO_ENABLED = "0"
@@ -109,7 +109,7 @@ try {
         $BuiltExes += $OutExe
 
         # Package compact portable ZIP
-        $ZipOut = Join-Path $DistDir ("ecells-music-v{0}-windows-{1}-portable.zip" -f $Version, $t.Label)
+        $ZipOut = Join-Path $DistDir ("xcz-music-v{0}-windows-{1}-portable.zip" -f $Version, $t.Label)
         if (Test-Path $ZipOut) { Remove-Item $ZipOut -Force }
         Compress-Archive -Path $OutExe -DestinationPath $ZipOut -CompressionLevel Optimal
     }

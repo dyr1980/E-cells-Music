@@ -414,7 +414,7 @@ class LandscapeHeader extends StatelessWidget {
               title: '歌词设置',
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(
-                  // PC 用原设置页；Android（易格方案）用移动端设置页。
+                  // PC 用原设置页；Android（小橙子方案）用移动端设置页。
                   builder: (_) => isDesktopFormFactor
                       ? DesktopLyricsSettingsPage(player: player)
                       : AndroidLyricSettingsPage(player: player),

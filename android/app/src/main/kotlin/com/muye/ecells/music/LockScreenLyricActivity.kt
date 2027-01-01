@@ -364,7 +364,7 @@ class LockScreenLyricActivity : Activity(), LockScreenLyricManager.ActivityListe
     }
 
     private fun updateTrackDisplay() {
-        songTitleText.text = LockScreenLyricManager.title.ifBlank { "易格音乐" }
+        songTitleText.text = LockScreenLyricManager.title.ifBlank { "小橙子音乐" }
         songArtistText.text = LockScreenLyricManager.artist
         songArtistText.visibility =
             if (LockScreenLyricManager.artist.isBlank()) View.GONE else View.VISIBLE

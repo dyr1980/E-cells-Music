@@ -126,7 +126,7 @@ func NewLyricsOverlay(style LyricsStyle) *LyricsOverlay {
 	o := &LyricsOverlay{
 		ready:  make(chan struct{}),
 		style:  normalizeLyricsStyle(style),
-		line1:  "易格音乐 · 听见好时光",
+		line1:  "小橙子音乐 · 听见好时光",
 		width:  860,
 		height: 120,
 	}
@@ -169,7 +169,7 @@ func (o *LyricsOverlay) runThread() {
 	hwnd, _, _ := procCreateWindowExW.Call(
 		exStyle,
 		uintptr(unsafe.Pointer(cls)),
-		uintptr(unsafe.Pointer(utf16Ptr("易格桌面歌词"))),
+		uintptr(unsafe.Pointer(utf16Ptr("小橙子桌面歌词"))),
 		wsPopup,
 		uintptr(x), uintptr(y), uintptr(o.width), uintptr(o.height),
 		0, 0, hInst, 0,

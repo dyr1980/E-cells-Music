@@ -144,10 +144,10 @@ class AppVersionInfo {
 /// - Windows 安装版：优先 `*-setup.exe`，回退任意 `.exe`；
 /// - Linux：优先 `.deb`，回退 `*-portable.tar.gz`；
 /// - Android：按「渲染引擎 + ABI」逐级放宽匹配 `.apk`——
-///   1. 同时含 `-$renderer` 与 `-$abi`（如 `e-cells-music-v2.0.0-skia-arm32.apk`）；
+///   1. 同时含 `-$renderer` 与 `-$abi`（如 `xcz-music-v2.0.0-skia-arm32.apk`）；
 ///   2. 含 `-$abi` 或其 NDK 别名（`arm64`↔`arm64-v8a`、`arm32`↔
-///      `armeabi-v7a`；兼容易格音乐 1.x 的附件命名，如
-///      `e-cells-music-arm64-v8a-2.0.0.apk`）；
+///      `armeabi-v7a`；兼容小橙子音乐 1.x 的附件命名，如
+///      `xcz-music-arm64-v8a-2.0.0.apk`）；
 ///   3. 含 `-$renderer`（Release 无本 ABI 附件时只能拿另一架构）；
 ///   4. 第一个 `.apk`（兜底；发版时 impeller 包放前面，老客户端行为不变）。
 ///
@@ -192,7 +192,7 @@ String pickUpdateAssetUrl(
   final wantAbi = abi.trim().toLowerCase();
 
   // ABI 别名：构建口径 arm64/arm32 ↔ Android NDK ABI 名
-  // （arm64-v8a / armeabi-v7a，兼容易格音乐 1.x 的附件命名习惯）。
+  // （arm64-v8a / armeabi-v7a，兼容小橙子音乐 1.x 的附件命名习惯）。
   final abiTokens = <String>{
     if (wantAbi == 'arm64') ...['arm64', 'arm64-v8a'],
     if (wantAbi == 'arm32') ...['arm32', 'armeabi-v7a'],

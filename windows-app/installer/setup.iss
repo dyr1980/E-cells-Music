@@ -1,10 +1,10 @@
-﻿; 易格音乐 (E-Cells Music) Inno Setup 6 安装包脚本
+﻿; 小橙子音乐 (XiaoChengzi Music) Inno Setup 6 安装包脚本
 ; 支持 x86 / x64 / arm64 三架构单文件极小化安装包构建
 ; 用法示例:
-;   ISCC.exe /DAppVersion=2.3.0 /DArch=x64 /DExePath=..\dist\ecells-music-v2.3.0-windows-x64.exe setup.iss
+;   ISCC.exe /DAppVersion=2.0.6 /DArch=x64 /DExePath=..\dist\xcz-music-v2.0.6-windows-x64.exe setup.iss
 
 #ifndef AppVersion
-  #define AppVersion "2.3.0"
+  #define AppVersion "2.0.6"
 #endif
 
 #ifndef Arch
@@ -12,18 +12,18 @@
 #endif
 
 #ifndef ExePath
-  #define ExePath "..\dist\ecells-music-v" + AppVersion + "-windows-" + Arch + ".exe"
+  #define ExePath "..\dist\xcz-music-v" + AppVersion + "-windows-" + Arch + ".exe"
 #endif
 
-#define AppName "易格音乐"
-#define AppNameEn "ECellsMusic"
-#define AppPublisher "易格音乐 (E-Cells Music)"
-#define AppExeName "ECellsMusic.exe"
-#define AppURL "https://github.com/ecells-music"
+#define AppName "小橙子音乐"
+#define AppNameEn "XiaoChengziMusic"
+#define AppPublisher "小橙子音乐 (XiaoChengzi Music)"
+#define AppExeName "XiaoChengziMusic.exe"
+#define AppURL "https://github.com/dyr1980/E-cells-Music"
 
 [Setup]
 ; 保持三个架构共享同一 AppId，方便覆盖升级与统一卸载记录
-AppId={{8E3C6A2D-5B91-4E7C-9D4A-2F1A8B6E4C01}
+AppId={{A7D2F4C1-6B3E-4E9A-8C5D-1F2E3A4B6C70}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion} ({#Arch})
@@ -35,7 +35,7 @@ DefaultDirName={autopf}\{#AppNameEn}
 DefaultGroupName={#AppName}
 AllowNoIcons=yes
 OutputDir=..\dist
-OutputBaseFilename=ecells-music-v{#AppVersion}-windows-{#Arch}-setup
+OutputBaseFilename=xcz-music-v{#AppVersion}-windows-{#Arch}-setup
 SetupIconFile=app.ico
 UninstallDisplayIcon={app}\{#AppExeName}
 UninstallDisplayName={#AppName} {#AppVersion}
@@ -55,7 +55,7 @@ DisableWelcomePage=no
 DisableProgramGroupPage=auto
 
 ; 与主程序单实例互斥锁保持一致，安装/卸载时自动提醒关闭运行中的客户端
-AppMutex=Local\ECellsMusicWindowsSingleInstance
+AppMutex=Local\XiaoChengziMusicWindowsSingleInstance
 CloseApplications=yes
 RestartApplications=no
 

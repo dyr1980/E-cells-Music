@@ -414,7 +414,7 @@ class _FakePlayer extends ChangeNotifier implements PlayerController {
   @override
   bool lyricPageSkipButtonsEnabled = false;
 
-  /// 设置页「语音搜歌」瓦片副标题读取（易格方案新增成员）。
+  /// 设置页「语音搜歌」瓦片副标题读取（小橙子方案新增成员）。
   @override
   String voiceSearchMode = 'all';
 

@@ -41,7 +41,7 @@ android {
 
 
     defaultConfig {
-        // 易格音乐沿用 1.x 的包名（原 Vue+GeckoView 版本同包名，因签名
+        // 小橙子音乐沿用 1.x 的包名（原 Vue+GeckoView 版本同包名，因签名
         // 不同，覆盖安装需先卸载旧版）。
         applicationId = "com.muye.ecells.music"
         // You may update the following values to match your application needs.

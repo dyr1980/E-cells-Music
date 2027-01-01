@@ -20,7 +20,7 @@ import (
 )
 
 func main() {
-	mutex, ok := win32.AcquireSingleInstance("Local\\ECellsMusicWindowsSingleInstance", "ECellsMusicMainWindow")
+	mutex, ok := win32.AcquireSingleInstance("Local\\XiaoChengziMusicWindowsSingleInstance", "XiaoChengziMusicMainWindow")
 	if !ok {
 		return
 	}

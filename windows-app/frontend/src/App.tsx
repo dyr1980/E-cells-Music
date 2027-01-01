@@ -1741,7 +1741,7 @@ export function App() {
                   />
                 </svg>
               </div>
-              <span class="brand-name">易格音乐</span>
+              <span class="brand-name">小橙子音乐</span>
             </div>
 
             <div class="search-wrap">
@@ -1815,13 +1815,13 @@ export function App() {
               </button>
               <button
                 class="icon-btn"
-                title="切换皮肤（网易云红 / 酷狗蓝 / 易格橙）"
+                title="切换皮肤（网易云红 / 酷狗蓝 / 小橙子橙）"
                 onClick={() => {
                   if (!settings) return;
                   const skins = ['netease', 'kugou', 'ecells'];
                   const next = skins[(skins.indexOf(settings.skin) + 1) % skins.length];
                   saveSettings({ ...settings, skin: next });
-                  toast(next === 'netease' ? '已切换：网易云经典红' : next === 'kugou' ? '已切换：酷狗清凉蓝' : '已切换：易格活力橙');
+                  toast(next === 'netease' ? '已切换：网易云经典红' : next === 'kugou' ? '已切换：酷狗清凉蓝' : '已切换：小橙子活力橙');
                 }}
               >
                 <Icon name="palette" size={16} />
@@ -2579,7 +2579,7 @@ export function App() {
               )}
             </div>
             <div class="pb-meta">
-              <div class="pb-title">{cur?.title || '易格音乐'}</div>
+              <div class="pb-title">{cur?.title || '小橙子音乐'}</div>
               <div class="pb-artist">{player?.lastError || (player?.buffering ? '正在缓冲加载...' : cur?.artist) || '选择一首歌开始聆听'}</div>
             </div>
           </div>

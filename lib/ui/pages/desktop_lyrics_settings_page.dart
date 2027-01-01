@@ -108,7 +108,7 @@ class _DesktopLyricsSettingsPageState
               }),
             ),
             _SettingsDivider(),
-            // 本页为 PC（Windows/Linux）专用；Android 悬浮窗走易格方案的
+            // 本页为 PC（Windows/Linux）专用；Android 悬浮窗走小橙子方案的
             // 独立设置页（android_lyric_settings_page.dart）。
             _SegmentTile<String>(
               icon: Icons.format_align_center_rounded,
@@ -955,7 +955,7 @@ class _LyricsPreviewCard extends StatelessWidget {
               body = Align(
                 alignment: lineAlignment,
                 child: LyricsKaraokeLine(
-                  text: '易格音乐 懂你的每一首热爱',
+                  text: '小橙子音乐 懂你的每一首热爱',
                   fontSize: settings.fontSize,
                   playedColor: playedColor,
                   unplayedColor: unplayedColor,
@@ -1005,7 +1005,7 @@ class _LyricsPreviewCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   previewLine(
-                    text: '易格音乐 懂你的每一首热爱',
+                    text: '小橙子音乐 懂你的每一首热爱',
                     active: true,
                     align: isSplit ? Alignment.centerLeft : lineAlignment,
                     align2: isSplit ? TextAlign.left : textAlign,

@@ -107,7 +107,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="易格音乐"
+                android:text="小橙子音乐"
                 android:textColor="#FFFFFFFF"
                 android:textSize="18sp"
                 android:textStyle="bold" />

@@ -9,10 +9,10 @@ import 'package:shiyin_music/services/app_update_service.dart';
 void main() {
   group('pickUpdateAssetUrl', () {
     final assets = <(String, String)>[
-      ('e-cells-music-v2.5.2-impeller-arm64.apk', 'https://dl/impeller.apk'),
-      ('e-cells-music-v2.5.2-skia-arm64.apk', 'https://dl/skia.apk'),
-      ('e-cells-music-v2.5.2-windows-x64-portable.zip', 'https://dl/portable.zip'),
-      ('e-cells-music-v2.5.2-windows-x64-setup.exe', 'https://dl/setup.exe'),
+      ('xcz-music-v2.5.2-impeller-arm64.apk', 'https://dl/impeller.apk'),
+      ('xcz-music-v2.5.2-skia-arm64.apk', 'https://dl/skia.apk'),
+      ('xcz-music-v2.5.2-windows-x64-portable.zip', 'https://dl/portable.zip'),
+      ('xcz-music-v2.5.2-windows-x64-setup.exe', 'https://dl/setup.exe'),
     ];
 
     test('Windows 便携版优先取 -portable.zip', () {
@@ -64,9 +64,9 @@ void main() {
 
     test('Android 按渲染器 + ABI 精确选 apk（三变体 Release）', () {
       final triAssets = <(String, String)>[
-        ('e-cells-music-v3.0.2-impeller-arm64.apk', 'https://dl/impeller-arm64.apk'),
-        ('e-cells-music-v3.0.2-skia-arm64.apk', 'https://dl/skia-arm64.apk'),
-        ('e-cells-music-v3.0.2-skia-arm32.apk', 'https://dl/skia-arm32.apk'),
+        ('xcz-music-v3.0.2-impeller-arm64.apk', 'https://dl/impeller-arm64.apk'),
+        ('xcz-music-v3.0.2-skia-arm64.apk', 'https://dl/skia-arm64.apk'),
+        ('xcz-music-v3.0.2-skia-arm32.apk', 'https://dl/skia-arm32.apk'),
       ];
       // 64 位默认变体。
       expect(
@@ -87,8 +87,8 @@ void main() {
 
     test('Android 老 Release 无本 ABI 附件时逐级放宽', () {
       final legacyAssets = <(String, String)>[
-        ('e-cells-music-v3.0.1-impeller-arm64.apk', 'https://dl/old-impeller.apk'),
-        ('e-cells-music-v3.0.1-skia-arm64.apk', 'https://dl/old-skia.apk'),
+        ('xcz-music-v3.0.1-impeller-arm64.apk', 'https://dl/old-impeller.apk'),
+        ('xcz-music-v3.0.1-skia-arm64.apk', 'https://dl/old-skia.apk'),
       ];
       // v3.0.2 前只发过 arm64：32 位客户端按渲染器回退（历史上不存在
       // 32 位正式用户，可接受）。
@@ -99,17 +99,17 @@ void main() {
       // ABI 附件存在但渲染段缺失：按 ABI 匹配。
       expect(
         pickUpdateAssetUrl(const [
-          ('e-cells-music-v9.0.0-arm32.apk', 'https://dl/arm32.apk'),
-          ('e-cells-music-v9.0.0-arm64.apk', 'https://dl/arm64.apk'),
+          ('xcz-music-v9.0.0-arm32.apk', 'https://dl/arm32.apk'),
+          ('xcz-music-v9.0.0-arm64.apk', 'https://dl/arm64.apk'),
         ], renderer: 'skia', abi: 'arm32'),
         'https://dl/arm32.apk',
       );
     });
 
-    test('Android ABI 别名（NDK 名）附件可命中（易格 1.x 命名习惯）', () {
+    test('Android ABI 别名（NDK 名）附件可命中（小橙子 1.x 命名习惯）', () {
       const aliasAssets = <(String, String)>[
-        ('e-cells-music-arm64-v8a-2.0.0.apk', 'https://dl/alias-arm64.apk'),
-        ('e-cells-music-armeabi-v7a-2.0.0.apk', 'https://dl/alias-arm32.apk'),
+        ('xcz-music-arm64-v8a-2.0.0.apk', 'https://dl/alias-arm64.apk'),
+        ('xcz-music-armeabi-v7a-2.0.0.apk', 'https://dl/alias-arm32.apk'),
       ];
       // 渲染段缺失：按 ABI 别名选包，arm64 客户端不得误拿 arm32 包。
       expect(
@@ -125,9 +125,9 @@ void main() {
 
     test('Android 混合附件时「渲染器+ABI」精确匹配优先于别名包', () {
       const mixed = <(String, String)>[
-        ('e-cells-music-v2.0.0-impeller-arm64.apk', 'https://dl/impeller.apk'),
-        ('e-cells-music-v2.0.0-skia-arm64.apk', 'https://dl/skia.apk'),
-        ('e-cells-music-arm64-v8a-v2.0.0.apk', 'https://dl/alias.apk'),
+        ('xcz-music-v2.0.0-impeller-arm64.apk', 'https://dl/impeller.apk'),
+        ('xcz-music-v2.0.0-skia-arm64.apk', 'https://dl/skia.apk'),
+        ('xcz-music-arm64-v8a-v2.0.0.apk', 'https://dl/alias.apk'),
       ];
       expect(
         pickUpdateAssetUrl(mixed, renderer: 'impeller', abi: 'arm64'),
@@ -165,8 +165,8 @@ void main() {
 
 | 产物 | 说明 |
 |------|------|
-| `e-cells-music-v3.0.2-impeller-arm64.apk` | Android 64 位 · 默认渲染 |
-| `e-cells-music-v3.0.2-skia-arm32.apk` | Android 32 位 · 老车机 |
+| `xcz-music-v3.0.2-impeller-arm64.apk` | Android 64 位 · 默认渲染 |
+| `xcz-music-v3.0.2-skia-arm32.apk` | Android 32 位 · 老车机 |
 ''';
       final stripped = stripReleaseDownloadSection(body);
       expect(stripped, contains('平板形态'));
@@ -232,11 +232,11 @@ void main() {
           'https://github.com/bamboostrip/E-cells-Music/releases/tag/v2.5.2',
       'assets': [
         {
-          'name': 'e-cells-music-v2.5.2-windows-x64-portable.zip',
+          'name': 'xcz-music-v2.5.2-windows-x64-portable.zip',
           'browser_download_url': 'https://dl/portable.zip',
         },
         {
-          'name': 'e-cells-music-v2.5.2-windows-x64-setup.exe',
+          'name': 'xcz-music-v2.5.2-windows-x64-setup.exe',
           'browser_download_url': 'https://dl/setup.exe',
         },
       ],
@@ -399,17 +399,17 @@ void main() {
     test('提取 download 直链，忽略源码包并去重', () {
       const html = '''
 <ul>
-  <li><a href="/bamboostrip/E-cells-Music/releases/download/v2.5.2/e-cells-music-v2.5.2-windows-x64-portable.zip"><span class="text-bold">portable.zip</span></a><span>28.5 MB</span></li>
-  <li><a href="/bamboostrip/E-cells-Music/releases/download/v2.5.2/e-cells-music-v2.5.2-windows-x64-setup.exe">setup.exe</a></li>
-  <li><a href="/bamboostrip/E-cells-Music/releases/download/v2.5.2/e-cells-music-v2.5.2-impeller-arm64.apk">apk</a></li>
+  <li><a href="/bamboostrip/E-cells-Music/releases/download/v2.5.2/xcz-music-v2.5.2-windows-x64-portable.zip"><span class="text-bold">portable.zip</span></a><span>28.5 MB</span></li>
+  <li><a href="/bamboostrip/E-cells-Music/releases/download/v2.5.2/xcz-music-v2.5.2-windows-x64-setup.exe">setup.exe</a></li>
+  <li><a href="/bamboostrip/E-cells-Music/releases/download/v2.5.2/xcz-music-v2.5.2-impeller-arm64.apk">apk</a></li>
   <li><a href="/bamboostrip/E-cells-Music/archive/refs/tags/v2.5.2.zip">Source code (zip)</a></li>
 </ul>
 ''';
       final assets = parseExpandedAssetLinks(html);
       expect(assets.length, 3);
       expect(assets[0], (
-        'e-cells-music-v2.5.2-windows-x64-portable.zip',
-        'https://github.com/bamboostrip/E-cells-Music/releases/download/v2.5.2/e-cells-music-v2.5.2-windows-x64-portable.zip',
+        'xcz-music-v2.5.2-windows-x64-portable.zip',
+        'https://github.com/bamboostrip/E-cells-Music/releases/download/v2.5.2/xcz-music-v2.5.2-windows-x64-portable.zip',
       ));
       expect(assets.any((a) => a.$1.endsWith('-setup.exe')), isTrue);
       expect(assets.any((a) => a.$1.endsWith('.apk')), isTrue);
@@ -418,7 +418,7 @@ void main() {
 
     test('选中后可按 Windows 规则复用', () {
       const html =
-          '<a href="/o/r/releases/download/v2.5.2/e-cells-music-v2.5.2-windows-x64-setup.exe">x</a>';
+          '<a href="/o/r/releases/download/v2.5.2/xcz-music-v2.5.2-windows-x64-setup.exe">x</a>';
       final picked = pickUpdateAssetUrl(
         parseExpandedAssetLinks(html),
         windowsAssetKind: kWindowsAssetSetup,

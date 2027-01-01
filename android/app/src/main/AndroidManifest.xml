@@ -63,7 +63,7 @@
             </intent-filter>
             <!-- 语音点歌（系统助手/车机语音冷启动入口）：
                  "播放xxx" 由 Google 助手/小爱/车机语音以该 action 拉起应用，
-                 query 经 SearchManager.QUERY 送达（易格同构）。 -->
+                 query 经 SearchManager.QUERY 送达（小橙子同构）。 -->
             <intent-filter>
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -87,7 +87,7 @@
             </intent-filter>
         </receiver>
         <!-- 桌面歌词悬浮窗服务：随媒体会话展示歌词，FGS 类型用 mediaPlayback
-             （移植自易格；specialUse 需 Play 审核说明且本服务本就依附播放）。 -->
+             （移植自小橙子；specialUse 需 Play 审核说明且本服务本就依附播放）。 -->
         <service
             android:name=".LyricsOverlayService"
             android:exported="false"

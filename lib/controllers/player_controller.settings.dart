@@ -105,7 +105,7 @@ mixin _PlayerSettings on _PlayerControllerBase {
     notifyListeners();
   }
 
-  /// 语音搜歌模式（易格同款）：'all' = 全部结果入队 / 'first' = 仅播首曲。
+  /// 语音搜歌模式（小橙子同款）：'all' = 全部结果入队 / 'first' = 仅播首曲。
   /// 非法持久化值回落默认 'all'。
   Future<void> setVoiceSearchMode(String mode) async {
     final next = mode == 'first' ? 'first' : 'all';
@@ -175,7 +175,7 @@ mixin _PlayerSettings on _PlayerControllerBase {
         final playUrl = await _resolvePlayUrl(song);
         // 解析耗时数秒，期间用户可能已切歌：旧音质不得抢引擎
         if (currentSong?.hash != song.hash) {
-          debugPrint('[易格][player] 切音质解析期间已切歌，丢弃旧结果');
+          debugPrint('[小橙子][player] 切音质解析期间已切歌，丢弃旧结果');
           return;
         }
         if (playUrl.url.isEmpty) {
@@ -205,7 +205,7 @@ mixin _PlayerSettings on _PlayerControllerBase {
       );
       // 加载期间同样可能被切歌抢先：旧音质的 seek/play 全部作废
       if (currentSong?.hash != song.hash) {
-        debugPrint('[易格][player] 切音质加载期间已切歌，中止旧后续动作');
+        debugPrint('[小橙子][player] 切音质加载期间已切歌，中止旧后续动作');
         return;
       }
       if (targetPosition > Duration.zero) {
@@ -239,7 +239,7 @@ mixin _PlayerSettings on _PlayerControllerBase {
         if (claimed) return;
       }
       if (currentSong?.hash != song.hash) {
-        debugPrint('[易格][player] 切音质失败时歌曲已切换，跳过错误态');
+        debugPrint('[小橙子][player] 切音质失败时歌曲已切换，跳过错误态');
         return;
       }
       errorMessage = error.toString();
@@ -493,9 +493,9 @@ mixin _PlayerSettings on _PlayerControllerBase {
         _desktopLyricsSettingsVersion,
       );
     }
-    // Android 桌面歌词（易格方案）设置恢复：版本不符走一次性迁移——
+    // Android 桌面歌词（小橙子方案）设置恢复：版本不符走一次性迁移——
     // 老用户旧 desktop_lyrics_settings 里能对应上的（字号/单双行/锁定）
-    // 平移过来，其余（色板/主题/描边/对齐/宽度/偏移）用易格默认值。
+    // 平移过来，其余（色板/主题/描边/对齐/宽度/偏移）用小橙子默认值。
     final alVersion = prefs.getInt(_androidLyricSettingsVersionKey) ?? 0;
     if (alVersion >= _androidLyricSettingsVersion) {
       final alSettingsRaw = prefs.getString(_androidLyricSettingsKey);
@@ -573,14 +573,14 @@ mixin _PlayerSettings on _PlayerControllerBase {
     // 无论当前是否开启都同步设置到桥接：桥接的 settings 缓存是创建
     // 悬浮窗时随 createWindow 参数下发的内容源，若仅在已开启时同步，
     // 「上次锁定 → 本次启动后才开启」会以默认设置（未锁定）建窗，
-    // 丢失用户的锁定/字号偏好。Android（易格方案）同理补推一次：原生
+    // 丢失用户的锁定/字号偏好。Android（小橙子方案）同理补推一次：原生
     // onCreate 也会从自己的 prefs 恢复，这里是首帧保险。
     if (isDesktopFormFactor) {
       unawaited(_desktopLyrics.updateSettings(desktopLyricsSettings));
     } else {
       unawaited(_androidLyric.updateSettings(androidLyricSettings));
-      // Android（易格方案）：常显 + 开关跨启动持久化——恢复为开启时启动
-      // 即重建悬浮窗（易格同行为），不等到第一首 playSong。
+      // Android（小橙子方案）：常显 + 开关跨启动持久化——恢复为开启时启动
+      // 即重建悬浮窗（小橙子同行为），不等到第一首 playSong。
       if (desktopLyricsEnabled) {
         unawaited(_syncDesktopLyricsVisibility());
       }
@@ -685,7 +685,7 @@ mixin _PlayerSettings on _PlayerControllerBase {
     } catch (error) {
       // 恢复失败不阻断启动，但持久化数据半损坏（字段类型变化等）时必须
       // 留有线索，否则"重启后队列静默丢失"无从排查。
-      debugPrint('[易格][player] 播放状态恢复失败（跳过）: $error');
+      debugPrint('[小橙子][player] 播放状态恢复失败（跳过）: $error');
     }
   }
 
@@ -772,7 +772,7 @@ mixin _PlayerSettings on _PlayerControllerBase {
         _listenTimeTimer = null;
       }
     } catch (error) {
-      debugPrint('[易格][listen-time] report failed: $error');
+      debugPrint('[小橙子][listen-time] report failed: $error');
     } finally {
       _isReportingListenTime = false;
     }

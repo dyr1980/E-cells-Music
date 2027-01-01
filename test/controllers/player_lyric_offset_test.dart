@@ -407,7 +407,7 @@ void main() {
       await controller.setLyricOffset(kLyricOffsetStep);
       await settle();
 
-      // Android（易格方案）：歌词文本没变不重发 loadLyrics，但原生引擎的
+      // Android（小橙子方案）：歌词文本没变不重发 loadLyrics，但原生引擎的
       // 时间锚点必须按新偏移重算——lyricPosition = 4900 + 500。
       expect(
         calls.map((c) => c.method),

@@ -1,4 +1,4 @@
-﻿; 易格音乐 (E-Cells Music) Inno Setup 6 简体中文语言包（叠层覆盖 Default.isl）
+﻿; 小橙子音乐 (XiaoChengzi Music) Inno Setup 6 简体中文语言包（叠层覆盖 Default.isl）
 
 [LangOptions]
 LanguageName=简体中文
@@ -65,7 +65,7 @@ ButtonNewFolder=新建文件夹(&M)
 
 ; 通用向导文字
 ClickNext=点击“下一步”继续，或点击“取消”退出安装程序。
-BeveledLabel=易格音乐
+BeveledLabel=小橙子音乐
 BrowseDialogTitle=浏览文件夹
 BrowseDialogLabel=请在下方列表中选择一个文件夹，然后点击“确定”。
 NewFolderName=新建文件夹

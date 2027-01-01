@@ -1,19 +1,19 @@
-; 易格音乐 (E-Cells Music) 轻量级 Windows 安装包脚本 (NSIS LZMA)
-; 用法: makensis /DVERSION=2.3.0 /DARCH=x64 /DEXE_PATH=..\dist\ecells-music-v2.3.0-windows-x64.exe setup.nsi
+; 小橙子音乐 (XiaoChengzi Music) 轻量级 Windows 安装包脚本 (NSIS LZMA)
+; 用法: makensis /DVERSION=2.0.6 /DARCH=x64 /DEXE_PATH=..\dist\xcz-music-v2.0.6-windows-x64.exe setup.nsi
 
 !ifndef VERSION
-  !define VERSION "2.3.0"
+  !define VERSION "2.0.6"
 !endif
 !ifndef ARCH
   !define ARCH "x64"
 !endif
 !ifndef EXE_PATH
-  !define EXE_PATH "..\dist\ecells-music-v${VERSION}-windows-${ARCH}.exe"
+  !define EXE_PATH "..\dist\xcz-music-v${VERSION}-windows-${ARCH}.exe"
 !endif
 
-Name "易格音乐 v${VERSION} (${ARCH})"
-OutFile "..\dist\ecells-music-v${VERSION}-windows-${ARCH}-setup.exe"
-InstallDir "$LOCALAPPDATA\ECellsMusic"
+Name "小橙子音乐 v${VERSION} (${ARCH})"
+OutFile "..\dist\xcz-music-v${VERSION}-windows-${ARCH}-setup.exe"
+InstallDir "$LOCALAPPDATA\XiaoChengziMusic"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 Unicode true
@@ -25,20 +25,20 @@ UninstPage instfiles
 
 Section "Main"
   SetOutPath "$INSTDIR"
-  File "/oname=ECellsMusic.exe" "${EXE_PATH}"
+  File "/oname=XiaoChengziMusic.exe" "${EXE_PATH}"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateDirectory "$SMPROGRAMS\易格音乐"
-  CreateShortCut "$SMPROGRAMS\易格音乐\易格音乐.lnk" "$INSTDIR\ECellsMusic.exe"
-  CreateShortCut "$SMPROGRAMS\易格音乐\卸载易格音乐.lnk" "$INSTDIR\Uninstall.exe"
-  CreateShortCut "$DESKTOP\易格音乐.lnk" "$INSTDIR\ECellsMusic.exe"
+  CreateDirectory "$SMPROGRAMS\小橙子音乐"
+  CreateShortCut "$SMPROGRAMS\小橙子音乐\小橙子音乐.lnk" "$INSTDIR\XiaoChengziMusic.exe"
+  CreateShortCut "$SMPROGRAMS\小橙子音乐\卸载小橙子音乐.lnk" "$INSTDIR\Uninstall.exe"
+  CreateShortCut "$DESKTOP\小橙子音乐.lnk" "$INSTDIR\XiaoChengziMusic.exe"
 SectionEnd
 
 Section "Uninstall"
-  Delete "$DESKTOP\易格音乐.lnk"
-  Delete "$SMPROGRAMS\易格音乐\易格音乐.lnk"
-  Delete "$SMPROGRAMS\易格音乐\卸载易格音乐.lnk"
-  RMDir "$SMPROGRAMS\易格音乐"
-  Delete "$INSTDIR\ECellsMusic.exe"
+  Delete "$DESKTOP\小橙子音乐.lnk"
+  Delete "$SMPROGRAMS\小橙子音乐\小橙子音乐.lnk"
+  Delete "$SMPROGRAMS\小橙子音乐\卸载小橙子音乐.lnk"
+  RMDir "$SMPROGRAMS\小橙子音乐"
+  Delete "$INSTDIR\XiaoChengziMusic.exe"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 SectionEnd

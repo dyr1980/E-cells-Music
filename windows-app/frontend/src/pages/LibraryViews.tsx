@@ -815,10 +815,10 @@ export function SettingsView({
       <div class="field-row">
         <div>
           <div style={{ fontWeight: 600 }}>主题皮肤</div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>网易云经典红 / 酷狗清凉蓝 / 易格活力橙</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>网易云经典红 / 酷狗清凉蓝 / 小橙子活力橙</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          {[{ id: 'netease', label: '网易云红' }, { id: 'kugou', label: '酷狗蓝' }, { id: 'ecells', label: '易格橙' }].map((sk) => (
+          {[{ id: 'netease', label: '网易云红' }, { id: 'kugou', label: '酷狗蓝' }, { id: 'ecells', label: '小橙子橙' }].map((sk) => (
             <button key={sk.id} class={`btn btn-sm ${settings.skin === sk.id ? 'btn-primary' : ''}`} onClick={() => patch({ skin: sk.id })}>{sk.label}</button>
           ))}
         </div>
@@ -923,7 +923,7 @@ export function SettingsView({
 
       <div class="field-row" style={{ borderBottom: 'none' }}>
         <div>
-          <div style={{ fontWeight: 600 }}>{appMeta?.name || '易格音乐'} Windows 版 v{appMeta?.version || '2.3.0'} ({appMeta?.arch || 'x64'})</div>
+          <div style={{ fontWeight: 600 }}>{appMeta?.name || '小橙子音乐'} Windows 版 v{appMeta?.version || '2.0.6'} ({appMeta?.arch || 'x64'})</div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
             {updateRes ? (updateRes.hasUpdate ? `发现新版本 v${updateRes.latestVersion}` : '当前已是最新版本') : '纯 Go 轻量化内核 · 适配 Win7 ~ Win11'}
           </div>

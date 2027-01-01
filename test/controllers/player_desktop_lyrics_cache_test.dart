@@ -1,6 +1,6 @@
-// Android 桌面歌词（易格方案）：开启即常显 + 原生歌词引擎契约。
+// Android 桌面歌词（小橙子方案）：开启即常显 + 原生歌词引擎契约。
 //
-// 旧版"前台隐藏 + 回桌面自愈 + cacheLyrics 缓存"机制已随易格方案移除，
+// 旧版"前台隐藏 + 回桌面自愈 + cacheLyrics 缓存"机制已随小橙子方案移除，
 // 本文件锁定的是新契约的不变量：
 //   1. 开启 = show + updateSettings + 整首歌词 loadLyrics + setPlaybackState
 //      （悬浮窗常显，与前后台无关）；

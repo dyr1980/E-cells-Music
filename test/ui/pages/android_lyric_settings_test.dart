@@ -1,5 +1,5 @@
-// Android 桌面歌词（易格方案）设置页：选项集与交互冒烟测试。
-// 旧移动端分支（触摸穿透/隐藏对齐/预览恒左对齐）已随易格方案移除，
+// Android 桌面歌词（小橙子方案）设置页：选项集与交互冒烟测试。
+// 旧移动端分支（触摸穿透/隐藏对齐/预览恒左对齐）已随小橙子方案移除，
 // 移动端设置入口整体切换到本页。
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,7 +40,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('渲染易格选项全集：主题模式/双色板/描边/对齐/宽度/时间微调/锁定', (
+  testWidgets('渲染小橙子选项全集：主题模式/双色板/描边/对齐/宽度/时间微调/锁定', (
     tester,
   ) async {
     await pumpPage(tester);
@@ -55,7 +55,7 @@ void main() {
     expect(find.text('对齐方式'), findsOneWidget);
     expect(find.text('悬浮窗宽度'), findsOneWidget);
     expect(find.text('歌词时间微调'), findsOneWidget);
-    // 行为区：易格锁定语义（完全穿透 + 背景透明）。
+    // 行为区：小橙子锁定语义（完全穿透 + 背景透明）。
     expect(find.text('锁定歌词'), findsOneWidget);
   });
 
@@ -73,7 +73,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(player.androidLyricSettings.lightColorIndex, 4);
 
-    // 锁定：完全穿透 + 背景透明的易格语义。行内文字无点击区，点 Switch 本体。
+    // 锁定：完全穿透 + 背景透明的小橙子语义。行内文字无点击区，点 Switch 本体。
     final lockRow = find.ancestor(
       of: find.text('锁定歌词'),
       matching: find.byType(Row),

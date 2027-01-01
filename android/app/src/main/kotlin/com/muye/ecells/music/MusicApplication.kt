@@ -30,7 +30,7 @@ class MusicApplication : Application() {
             notificationManager.createNotificationChannel(
                 NotificationChannel(
                     PHONE_PLAYBACK_CHANNEL_ID,
-                    "易格音乐 播放控制",
+                    "小橙子音乐 播放控制",
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
                     description = "后台音乐播放服务与通知中心控制"
@@ -54,7 +54,7 @@ class MusicApplication : Application() {
             notificationManager.createNotificationChannel(
                 NotificationChannel(
                     CAR_PLAYBACK_CHANNEL_ID,
-                    "易格音乐 车机播放控制",
+                    "小橙子音乐 车机播放控制",
                     NotificationManager.IMPORTANCE_MIN
                 ).apply {
                     description = "车机静默后台音乐播放服务（防顶部弹窗）"
@@ -75,7 +75,7 @@ class MusicApplication : Application() {
 
         // kgka 时代的旧渠道 ID，启动时统一删除（delete 不存在的渠道为空操作）。
         // lyrics_overlay 为旧版桌面歌词服务的改名前渠道（原由服务自身清理，
-        // 现随易格方案服务重写移交到这里）。
+        // 现随小橙子方案服务重写移交到这里）。
         private val LEGACY_CHANNEL_IDS = listOf(
             "kgka_music_hl.playback",
             "kgka_music_hl.playback_phone",

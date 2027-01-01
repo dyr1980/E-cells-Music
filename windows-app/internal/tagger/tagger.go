@@ -204,7 +204,7 @@ func embedMP3(path string, meta TrackMetadata) error {
 // ---- FLAC Vorbis Comment + Picture Writer ----
 
 func buildVorbisCommentBlock(meta TrackMetadata) []byte {
-	vendor := "ECellsMusic-Go"
+	vendor := "XiaoChengziMusic-Go"
 	var comments []string
 	if meta.Title != "" {
 		comments = append(comments, "TITLE="+meta.Title)

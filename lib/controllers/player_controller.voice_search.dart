@@ -7,7 +7,7 @@
 // - 热路径：MediaSession onPlayFromSearch → audio_service →
 //   MusicAudioHandler.playFromSearch → attachVoiceSearch 闭包。
 //
-// 播放策略逐行移植自易格音乐 player.ts voiceSearchPlay：
+// 播放策略逐行移植自小橙子音乐 player.ts voiceSearchPlay：
 // 语音控制指令（下一首/上一首/暂停/继续）子串拦截，其余视为搜索词；
 // voiceSearchMode = 'all'（默认，结果整队替换）/ 'first'（仅播首曲，
 // 插到当前曲目之后，不动原队列）。
@@ -20,7 +20,7 @@ mixin _PlayerVoiceSearch on _PlayerControllerBase {
       if (query.trim().isEmpty) return;
       final text = query.trim().toLowerCase();
 
-      // 1. 拦截常见的语音控制指令（子串匹配，关键词表与易格逐项一致）。
+      // 1. 拦截常见的语音控制指令（子串匹配，关键词表与小橙子逐项一致）。
       const nextKeywords = [
         '下一首歌曲', '下一首歌', '换下一首', '切下一首', '再来一首', '再来一曲',
         '换一首歌', '跳一首', '跳一曲', '切一首', '下一首', '下一曲', '下一支',
@@ -53,16 +53,16 @@ mixin _PlayerVoiceSearch on _PlayerControllerBase {
         return;
       }
 
-      // 2. 非控制指令：搜索播放（与易格同规模，一次取 100 条）。
+      // 2. 非控制指令：搜索播放（与小橙子同规模，一次取 100 条）。
       final songs = await _api.searchSongs(query.trim(), page: 1, pageSize: 100);
       if (songs.isEmpty) {
-        debugPrint('[易格][语音点歌] 无搜索结果: "$query"');
+        debugPrint('[小橙子][语音点歌] 无搜索结果: "$query"');
         return;
       }
 
       if (voiceSearchMode == 'first') {
         // 仅播首曲：不替换当前队列，插到当前曲目之后，播完继续原列表
-        // （易格同语义；上游无队列命名 API，易格的"语音搜索: query"
+        // （小橙子同语义；上游无队列命名 API，小橙子的"语音搜索: query"
         // 队列标题无对应物，舍弃）。
         final newQueue = List<Song>.of(queue);
         // currentIndex 源自 queue（≤length-1），+1 后必在 [0, length] 内。
@@ -74,11 +74,11 @@ mixin _PlayerVoiceSearch on _PlayerControllerBase {
         await playSong(songs.first, queue: songs);
       }
       debugPrint(
-        '[易格][语音点歌] 已播放: "${songs.first.title}" '
+        '[小橙子][语音点歌] 已播放: "${songs.first.title}" '
         '(mode=$voiceSearchMode, results=${songs.length})',
       );
     } catch (e) {
-      debugPrint('[易格][语音点歌] 失败: $e');
+      debugPrint('[小橙子][语音点歌] 失败: $e');
     }
   }
 }

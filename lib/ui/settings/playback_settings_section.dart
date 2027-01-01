@@ -47,7 +47,7 @@ class PlaybackSettingsSection extends StatelessWidget {
     return parts.isEmpty ? '未开启' : parts.join(' · ');
   }
 
-  /// 语音搜歌模式选择弹窗（易格同款两项）。
+  /// 语音搜歌模式选择弹窗（小橙子同款两项）。
   Future<void> _showVoiceSearchModeDialog(BuildContext context) async {
     final mode = await showDialog<String>(
       context: context,
@@ -341,7 +341,7 @@ class PlaybackSettingsSection extends StatelessWidget {
                   iconColor: const Color(0xFF651FFF),
                   title: '歌词设置',
                   // PC 用原设置页（透明度/卡拉OK配色/对齐等）；Android 用
-                  // 易格方案设置页（主题模式/色板/描边/宽度等）。
+                  // 小橙子方案设置页（主题模式/色板/描边/宽度等）。
                   subtitle: isDesktopFormFactor
                       ? '透明度、颜色、锁定位置等'
                       : '主题颜色、字号、宽度、锁定等',
@@ -453,7 +453,7 @@ class PlaybackSettingsSection extends StatelessWidget {
                 context,
                 step: '1',
                 title: '电池策略设为「无限制」',
-                desc: '系统设置 -> 应用管理 -> 易格音乐 -> 省电策略/电池优化 -> 设为「无限制 / 不优化」',
+                desc: '系统设置 -> 应用管理 -> 小橙子音乐 -> 省电策略/电池优化 -> 设为「无限制 / 不优化」',
               ),
               const SizedBox(height: 10),
               _buildGuideItem(

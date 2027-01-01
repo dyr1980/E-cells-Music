@@ -21,7 +21,7 @@ func TestMD5AndMid(t *testing.T) {
 }
 
 func TestAESAndRSARoundtrip(t *testing.T) {
-	plain := "hello 易格音乐 🎵"
+	plain := "hello 小橙子音乐 🎵"
 	enc := AESEncrypt(plain, "", "")
 	dec, err := AESDecrypt(enc.CipherText, enc.TempKey)
 	if err != nil || dec != plain {

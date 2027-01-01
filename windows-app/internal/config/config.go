@@ -8,10 +8,10 @@ import (
 )
 
 const (
-	AppName        = "易格音乐"
-	AppNameEn      = "ECellsMusic"
-	AppVersion     = "2.3.0"
-	AppVersionCode = 2003000
+	AppName        = "小橙子音乐"
+	AppNameEn      = "XiaoChengziMusic"
+	AppVersion     = "2.0.6"
+	AppVersionCode = 2000006
 
 	KugouUserAgent  = "Android15-1070-11083-46-0-DiscoveryDRADProtocol-wifi"
 	NetEaseReferer  = "https://music.163.com/"
@@ -34,13 +34,13 @@ const (
 	PlaylistDetailTTL  = 24 * time.Hour
 	RequestTimeout     = 15 * time.Second
 
-	GitHubRepoOwner       = "e-cells"
+	GitHubRepoOwner       = "dyr1980"
 	GitHubRepoName        = "E-cells-Music"
-	GitHubRepoURL         = "https://github.com/e-cells/E-cells-Music"
-	GitHubReleasesListURL = "https://api.github.com/repos/e-cells/E-cells-Music/releases?per_page=30"
-	GitHubReleasesAtomURL = "https://github.com/e-cells/E-cells-Music/releases.atom"
-	GitHubReleasesLatest  = "https://github.com/e-cells/E-cells-Music/releases/latest"
-	GitHubUpdateUA        = "ECellsMusic-Windows/" + AppVersion
+	GitHubRepoURL         = "https://github.com/dyr1980/E-cells-Music"
+	GitHubReleasesListURL = "https://api.github.com/repos/dyr1980/E-cells-Music/releases?per_page=30"
+	GitHubReleasesAtomURL = "https://github.com/dyr1980/E-cells-Music/releases.atom"
+	GitHubReleasesLatest  = "https://github.com/dyr1980/E-cells-Music/releases/latest"
+	GitHubUpdateUA        = "XiaoChengziMusic-Windows/" + AppVersion
 )
 
 // ArchLabel returns the standardized release architecture tag: x86, x64, or arm64.

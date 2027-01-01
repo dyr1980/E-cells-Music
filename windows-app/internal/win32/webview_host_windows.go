@@ -332,7 +332,7 @@ func (mw *MainWindow) Run() error {
 	mainWinMu.Unlock()
 
 	hInst, _, _ := procGetModuleHandleW.Call(0)
-	cls := utf16Ptr("ECellsMusicMainWindow")
+	cls := utf16Ptr("XiaoChengziMusicMainWindow")
 	icon, _, _ := procLoadIconW.Call(hInst, 1)
 	if icon == 0 {
 		icon, _, _ = procLoadIconW.Call(0, 32512)
@@ -367,7 +367,7 @@ func (mw *MainWindow) Run() error {
 	hwnd, _, _ := procCreateWindowExW.Call(
 		wsExAppWindow,
 		uintptr(unsafe.Pointer(cls)),
-		uintptr(unsafe.Pointer(utf16Ptr("易格音乐"))),
+		uintptr(unsafe.Pointer(utf16Ptr("小橙子音乐"))),
 		wsOverlappedWindow,
 		uintptr(x), uintptr(y), uintptr(w), uintptr(h),
 		0, 0, hInst, 0,
@@ -380,7 +380,7 @@ func (mw *MainWindow) Run() error {
 	browserOnly := mw.browserOnly
 	mw.mu.Unlock()
 
-	addTrayIcon(hwnd, "易格音乐 - 轻巧好听的桌面音乐播放器")
+	addTrayIcon(hwnd, "小橙子音乐 - 轻巧好听的桌面音乐播放器")
 	registerGlobalHotkeys(hwnd)
 	defer func() {
 		mw.cleanupWebView()

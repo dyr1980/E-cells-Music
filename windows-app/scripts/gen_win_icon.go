@@ -21,8 +21,8 @@ import (
 
 const appManifest = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity version="2.3.0.0" processorArchitecture="*" name="ECells.Music.Windows" type="win32"/>
-  <description>易格音乐 - 轻巧好听的桌面音乐播放器</description>
+  <assemblyIdentity version="2.0.6.0" processorArchitecture="*" name="XiaoChengzi.Music.Windows" type="win32"/>
+  <description>小橙子音乐 - 轻巧好听的桌面音乐播放器</description>
   <dependency>
     <dependentAssembly>
       <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*"/>

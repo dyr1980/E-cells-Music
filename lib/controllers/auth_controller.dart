@@ -272,7 +272,7 @@ class AuthController extends ChangeNotifier {
 
   List<PlaylistSummary> get createdPlaylists {
     // 「默认收藏」(is_def=1) 为系统歌单：0 首且不可删除，不展示在
-    // 「我创建的歌单」（对齐原易格 isDefault!==true && name!=='默认收藏' 过滤）。
+    // 「我创建的歌单」（对齐原小橙子 isDefault!==true && name!=='默认收藏' 过滤）。
     // isCreatedPlaylist 已对其返回 false，collectedPlaylists 亦排除。
     return playlists
         .where(

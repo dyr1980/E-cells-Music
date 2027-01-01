@@ -69,7 +69,7 @@ Future<void> main(List<String> args) async {
   // 全局未捕获异步异常兜底：此前无任何 onError，异常只进控制台且 release
   // 下不可见。这里仅记录并标记已处理（返回 true），不改变既有降级行为。
   PlatformDispatcher.instance.onError = (error, stack) {
-    debugPrint('[易格][fatal] 未捕获异步异常: $error\n$stack');
+    debugPrint('[小橙子][fatal] 未捕获异步异常: $error\n$stack');
     return true;
   };
   // 图片缓存策略：
@@ -141,7 +141,7 @@ Future<void> main(List<String> args) async {
     if (!kIsWeb && (Platform.isLinux || Platform.isWindows)) {
       // Windows 音量合成器/任务管理器里的进程显示名（mpv 原生侧使用，
       // Linux 忽略）；不设则显示默认的 "JustAudioMediaKit"。
-      if (Platform.isWindows) JustAudioMediaKit.title = '易格音乐';
+      if (Platform.isWindows) JustAudioMediaKit.title = '小橙子音乐';
       JustAudioMediaKit.ensureInitialized();
     }
 
@@ -180,7 +180,7 @@ Future<void> main(List<String> args) async {
     // cargo 产物缺失、架构不符；其次窗口/音频服务初始化异常）。此前直接
     // 白屏/白窗且无任何提示。这里以最小依赖（纯 Flutter，不碰引擎）跑一个
     // 错误说明页，至少让用户知道要重装或检查杀软。
-    debugPrint('[易格][fatal] 启动初始化失败: $error\n$stack');
+    debugPrint('[小橙子][fatal] 启动初始化失败: $error\n$stack');
     // 若关闭拦截已开启而托盘不会创建（Tray.init 在 ShiyinApp.initState），
     // 错误页点 X 会被藏进不存在的托盘，进程永久隐形。先解除拦截。
     await DesktopWindow.disableCloseInterception();
@@ -501,7 +501,7 @@ class _ShiyinAppState extends State<ShiyinApp> with WidgetsBindingObserver {
     super.didChangeAppLifecycleState(state);
     _mvPlayer.handleAppLifecycleState(state);
     switch (state) {
-      // 桌面歌词不再监听前后台：Android（易格方案）开启即常显，
+      // 桌面歌词不再监听前后台：Android（小橙子方案）开启即常显，
       // PC 本就与前后台无关。旧版 setAppForeground 前后台同步已随
       // "前台隐藏 + 回桌面自愈"机制一并移除。
       case AppLifecycleState.resumed:
