@@ -321,6 +321,12 @@ RELEASE_EXTRAS_JOBS = """
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup Go 1.20.14
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.20.14'
+          cache: false
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -338,7 +344,7 @@ RELEASE_EXTRAS_JOBS = """
           $v = $Matches[1]
           $pub = Select-String -Path pubspec.yaml -Pattern '^version:\\s*([0-9]+\\.[0-9]+\\.[0-9]+)' | Select-Object -First 1
           if (-not $pub -or $pub.Matches[0].Groups[1].Value -ne $v) { Write-Error "pubspec.yaml 版本与 tag v$v 不一致"; exit 1 }
-          powershell -NoProfile -ExecutionPolicy Bypass -File "windows-app\\scripts\\build_windows.ps1" -Version $v
+          pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File "windows-app\\scripts\\build_windows.ps1" -Version $v -UseSystemGo
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Generate SHA256 sidecars
