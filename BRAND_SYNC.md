@@ -1,6 +1,6 @@
 # 小橙子音乐 · 上游同步与发版说明
 
-本仓库是 `e-cells/E-cells-Music` 的品牌分支。**除品牌、版本号、更新仓库地址、签名 Secrets 命名外，其余代码与原作者保持一致。**
+本仓库是 `dyr1980/E-cells-Music` 的品牌分支。**除品牌、版本号、更新仓库地址、签名 Secrets 命名外，其余代码与原作者保持一致。**
 
 ## 一、以后同步原作者更新（3 步）
 
@@ -14,7 +14,7 @@
 
 脚本会自动完成：
 
-- 品牌替换：`易格音乐` → `小橙子音乐`、`ECellsMusic` → `XiaoChengziMusic`、附件前缀 `e-cells-music` / `ecells-music` → `xcz-music`、仓库地址 → `dyr1980/E-cells-Music`。
+- 品牌替换：`小橙子音乐` → `小橙子音乐`、`XiaoChengziMusic` → `XiaoChengziMusic`、附件前缀 `xcz-music` / `xcz-music` → `xcz-music`、仓库地址 → `dyr1980/E-cells-Music`。
 - 版本号同步：`pubspec.yaml`、`lib/config/app_config.dart`、Windows `config.go`、安装器/构建脚本、manifest、文档下载链接、前端兜底文案。
 - 恢复并适配工作流：`publish-release.yml` 必须存在（原样保留）；`build-android.yml` 的签名步骤兼容 `RELEASE_KEYSTORE_PASSWORD` 与 `RELEASE_STORE_PASSWORD`，别名优先取 `RELEASE_KEY_ALIAS`，没配则用 keytool 自动识别 keystore 别名，最后兜底 `shiyin`。
 - 保留你关于页的专属标语「小橙子，懂你的每一首热爱」。

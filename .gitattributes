@@ -11,3 +11,7 @@
 # CRLF 会被原样提交进索引（曾把 main.dart 等文件整库污染成 CRLF）。
 # 显式声明后 add 自动归一化回 LF，不再依赖各人本地 autocrlf 配置。
 *.dart text eol=lf
+
+# 小橙子音乐：脚本统一按 LF 检出（Windows 下 CRLF 会导致 bash 无法执行）。
+*.sh text eol=lf
+*.py text eol=lf
