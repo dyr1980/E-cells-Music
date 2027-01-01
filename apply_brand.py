@@ -447,6 +447,49 @@ def patch_release_extras(root: Path) -> list[str]:
     return []
 
 
+CHECKSUMS_STEP = """      - name: Regenerate checksums.txt (include .sha256)
+        shell: pwsh
+        run: |
+          $dist = "windows-app/dist"
+          $lines = Get-ChildItem -Path $dist -File |
+            Where-Object { $_.Name -ne "checksums.txt" } |
+            Sort-Object Name |
+            ForEach-Object {
+              $h = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLower()
+              $mb = [math]::Round($_.Length / 1MB, 2)
+              "$h  $($_.Name)  ($mb MB)"
+            }
+          $lines | Set-Content -Path (Join-Path $dist "checksums.txt") -Encoding utf8BOM
+          Get-Content (Join-Path $dist "checksums.txt")
+
+"""
+
+
+def patch_windows_checksums(root: Path) -> list[str]:
+    """让云端生成的 checksums.txt 也覆盖 .sha256 与裸 exe，条目与原作者一致（15 条）。
+
+    build_windows.ps1 在生成 .sha256 之前就写好 checksums.txt（9 条）；原作者本机
+    dist 里留有上次的 .sha256，所以重新汇总成了 15 条。云端是干净环境，需在
+    sidecar 生成后再汇总一次。幂等：已含标记步骤就跳过。
+    """
+    rel = ".github/workflows/build-android.yml"
+    p = root / rel
+    if not p.exists():
+        return []
+    raw = read_text_keep_newlines(p)
+    nl = detect_newline(raw)
+    src = to_lf(raw)
+    if "Regenerate checksums.txt (include .sha256)" in src:
+        return []
+    anchor = "      - name: Upload Windows assets to draft Release\n"
+    if anchor not in src:
+        print(f"!! {rel} 中未找到 Upload Windows assets 步骤，无法补齐 checksums.txt，请手动检查。", file=sys.stderr)
+        return []
+    src = src.replace(anchor, CHECKSUMS_STEP + anchor, 1)
+    write_text_keep_newlines(p, restore_newlines(src, nl))
+    return [rel]
+
+
 def patch_windows_script(root: Path) -> list[str]:
     """让云端 Windows 构建跳过依赖声卡的音频播放测试。
 
@@ -557,6 +600,7 @@ def main() -> int:
     doc_files = sync_docs_version(root, upstream_version, version)
     workflow_files = patch_workflow(root)
     extras_files = patch_release_extras(root)
+    checksum_files = patch_windows_checksums(root)
     script_files = patch_windows_script(root)
     attr_files = ensure_gitattributes(root)
 
@@ -579,6 +623,10 @@ def main() -> int:
     if extras_files:
         print("云端打包（Windows / 自动草稿）：")
         for rel in extras_files:
+            print(f"  ~ {rel}")
+    if checksum_files:
+        print("Windows 校验清单：")
+        for rel in checksum_files:
             print(f"  ~ {rel}")
     if script_files:
         print("Windows 云端测试兼容：")
