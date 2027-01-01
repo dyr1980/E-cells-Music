@@ -2,15 +2,14 @@
 
 本仓库是 `e-cells/E-cells-Music` 的品牌分支。**除品牌、版本号、更新仓库地址、签名 Secrets 命名外，其余代码与原作者保持一致。**
 
-## 一、以后同步原作者更新（3 步）
+## 一、以后同步原作者更新（2 步）
 
 1. 用原作者仓库的全部文件覆盖本仓库（保留 `.git`，以及根目录自己新增的 `apply_brand.py`、`BRAND_SYNC.md`、`release.sh`）。
-2. 在仓库根目录执行：
+2. 在仓库根目录执行一条命令（自动套品牌/版本、提交推送、打 tag、触发云端发布）：
    ```bash
-   python apply_brand.py --version 2.0.7
+   bash release.sh 2.0.7
    ```
-   （`--version` 写你要发的版本号；不写默认用脚本里的 `DEFAULT_VERSION`。）
-3. 检查 `git diff`，确认无误后提交并推送 `main`；要发版就再推一个 tag（见第四节）。
+   若只想先套用不发布，可单独运行 `python apply_brand.py --version 2.0.7`，检查 `git diff` 后再提交。
 
 脚本会自动完成：
 
@@ -45,41 +44,40 @@
 - Rust crate 名、Go module 名 `ecellsmusic`、`cmd/ecellsmusic` 目录（纯内部标识，不影响品牌显示）
 - 附件命名后缀 `-{flavor}-{abi}.apk`、`-windows-{x64,x86,arm64}-setup.exe` / `-portable.zip`（应用内更新按后缀选包；前缀 `xcz-music` 可换）
 
-## 四、发版流程（推 tag 即自动发布，本机零工具）
+## 四、发版流程（一条命令，脚本跑完就自动发布）
 
-准备好版本号并已把 `main` 推上去之后，只需两条命令：
+同步完、或单纯发新版本时，在仓库根目录执行一条命令即可：
 
 ```bash
-git tag v2.0.7
-git push origin v2.0.7
+bash release.sh 2.0.7
 ```
 
-之后什么都不用做，GitHub 云端自动完成：
+脚本自动完成：
 
-1. `create-draft-release`：自动建草稿 Release（已存在则跳过，不会覆盖你预先写好的更新说明）。
-2. `build-apk`（3 个变体）+ `publish-release`：打 Android，上传 3 个 APK、2 个旧名别名 APK 和 5 个 `.sha256`，共 10 个附件。
-3. `build-windows`（windows-latest）：装 Inno Setup 6，跑 `build_windows.ps1` 打 6 个 PC 安装包/便携包，生成 6 个 `.sha256` 与 `checksums.txt`，共 13 个附件。
-4. 全部任务成功后，原作者 `publish-release.yml` 自动把草稿转正式发布。最终 **23 个附件**。
+1. 运行 `apply_brand.py --version 2.0.7`（品牌、版本号、工作流一次同步好）
+2. `git add -A` 自动提交并推送 `main`
+3. 打 `v2.0.7` tag 并推送
+
+之后全由 GitHub 云端自动完成（你不需要开网页、不需要 gh、不需要装 Inno Setup）：
+
+4. `create-draft-release` 任务自动建草稿 Release
+5. `build-apk` 打 3 个 Android APK + `publish-release` 上传 10 个附件
+6. `build-windows` 在 windows-latest 上装 Inno Setup 6，打 6 个 PC 安装包/便携包并上传 12 个附件 + `checksums.txt`
+7. 全部任务成功后，原作者 `publish-release.yml` 自动把草稿转成正式发布
+
+约 15 分钟后到 `Releases` 看 `v2.0.7`，附件应为 **23 个**。
 
 说明与注意：
 
-- **想自定义更新弹窗文案**：在推 tag 前先去 GitHub 网页 `Releases → Draft a new release` 把 `v2.0.7` 存成草稿并写好正文，工作流检测到已有草稿会直接复用；不建也可以，默认正文是「小橙子音乐 v2.0.7」，发布后也能在网页修改正文。
-- Windows 云端任务首次运行约 10~15 分钟（要下载 Go 1.20.14 与 npm 依赖、装 Inno Setup 6）；总时长约 15 分钟。
-- 任意一个任务失败，Release 会留在草稿状态。修好后到 Actions 页面点失败的 workflow → **Re-run all jobs** 即可；或者删掉 tag/Release 重来。
+- **更新弹窗文案**：默认标题/正文是「小橙子音乐 vX.Y.Z」；发布后可在 GitHub 网页点 Release 的编辑（铅笔）改正文，应用内更新会显示改后的内容。
+- **想提前自定义文案**：也可以在跑脚本前先去网页 `Releases` 把 `vX.Y.Z` 存成草稿并写好正文，云端会复用已有草稿，不会覆盖。
+- Windows 云端任务首次运行约 10~15 分钟（下载 Go 1.20.14、npm 依赖、装 Inno Setup 6）。
+- 任意任务失败，Release 会留在草稿状态；修好后在 Actions 点 **Re-run all jobs**，或删掉 tag/Release 后重跑脚本。
 - 手动点 Actions 的 Run workflow（workflow_dispatch）只用于验证编译，不会建 Release、不会发布。
 - 仓库需在 Settings → Secrets 配好签名，见第五节；否则 Android 包会回退 debug 签名。
+- 环境要求：电脑有 Git Bash 和 Python（脚本会调用 `python apply_brand.py`）。
 
-## 五、可选：本地一键发版（应急用，平时不用）
-
-仓库根目录还保留着 `release.sh`，用于不走云端、全在本机打包的应急方案。它需要 `gh` 已登录且装了 Inno Setup 6：
-
-```bash
-bash release.sh 2.0.7 --notes "本次更新内容"
-```
-
-流程与本机打包一致（本机打 Windows → 推 tag → 建草稿 → 上传 → 等 Android → 自动转正）。不用这个脚本时，完全可以忽略它。
-
-## 六、Secrets 配置
+## 五、Secrets 配置
 
 | Secret                                                 | 必填 | 说明                              |
 | ------------------------------------------------------ | -- | ------------------------------- |
