@@ -4,13 +4,11 @@
 
 ## 一、以后同步原作者更新（3 步）
 
-1. 用原作者仓库的全部文件覆盖本仓库（保留 `.git`、根目录的 `apply_brand.py` 和本文件）。
+1. 用原作者仓库的全部文件覆盖本仓库（保留 `.git`，以及根目录自己新增的 `apply_brand.py`、`BRAND_SYNC.md`、`release.sh`）。
 2. 在仓库根目录执行：
-
    ```bash
    python apply_brand.py --version 2.0.7
    ```
-
    （`--version` 写你要发的版本号；不写默认用脚本里的 `DEFAULT_VERSION`。）
 3. 检查 `git diff`，确认无误后提交并推送 `main`。
 
@@ -23,17 +21,17 @@
 
 ## 二、品牌 / 版本 / 自动更新真正涉及的源码文件
 
-| 类别 | 文件 | 改什么 |
-|---|---|---|
-| 全局配置（Android 更新源） | `lib/config/app_config.dart` | `appName`、`appVersion`、`appVersionCode`、`githubRepoOwner`、UA |
-| 版本（Android） | `pubspec.yaml` | `version: X.Y.Z+N`、`description`、`homepage` |
-| 应用名 | `android/app/src/main/AndroidManifest.xml` | `android:label` |
-| 关于页 | `lib/ui/pages/about_page.dart` | 仓库链接、显示名、标语 |
-| 全局配置（Windows 更新源） | `windows-app/internal/config/config.go` | `AppName`、`AppNameEn`、`AppVersion`、`AppVersionCode`、4 个 GitHub 地址、UA |
-| Windows 安装器 | `windows-app/installer/setup.iss`、`setup.nsi` | 应用名、exe 名、输出文件名、AppId |
-| Windows 构建脚本 | `windows-app/scripts/build_windows.ps1`、`build_installer.ps1` | 默认版本、产物前缀、文案 |
-| Windows 界面文案 | `frontend/index.html`、`src/App.tsx`、`src/pages/LibraryViews.tsx`、`internal/win32/*.go` | 标题、托盘、提示、关于页 |
-| 发版工作流 | `.github/workflows/build-android.yml`、`publish-release.yml` | **两个都要保留**；前者已加签名兼容 |
+| 类别                | 文件                                                                                     | 改什么                                                                  |
+| ----------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 全局配置（Android 更新源） | `lib/config/app_config.dart`                                                           | `appName`、`appVersion`、`appVersionCode`、`githubRepoOwner`、UA         |
+| 版本（Android）       | `pubspec.yaml`                                                                         | `version: X.Y.Z+N`、`description`、`homepage`                          |
+| 应用名               | `android/app/src/main/AndroidManifest.xml`                                             | `android:label`                                                      |
+| 关于页               | `lib/ui/pages/about_page.dart`                                                         | 仓库链接、显示名、标语                                                          |
+| 全局配置（Windows 更新源） | `windows-app/internal/config/config.go`                                                | `AppName`、`AppNameEn`、`AppVersion`、`AppVersionCode`、4 个 GitHub 地址、UA |
+| Windows 安装器       | `windows-app/installer/setup.iss`、`setup.nsi`                                          | 应用名、exe 名、输出文件名、AppId                                                |
+| Windows 构建脚本      | `windows-app/scripts/build_windows.ps1`、`build_installer.ps1`                          | 默认版本、产物前缀、文案                                                         |
+| Windows 界面文案      | `frontend/index.html`、`src/App.tsx`、`src/pages/LibraryViews.tsx`、`internal/win32/*.go` | 标题、托盘、提示、关于页                                                         |
+| 发版工作流             | `.github/workflows/build-android.yml`、`publish-release.yml`                            | **两个都要保留**；前者已加签名兼容                                                  |
 
 其余 80 多个文件只是注释、日志前缀、测试断言里的品牌字样，由脚本统一替换，不需要手工维护。
 
@@ -45,46 +43,56 @@
 - Rust crate 名、Go module 名 `ecellsmusic`、`cmd/ecellsmusic` 目录（纯内部标识，不影响品牌显示）
 - 附件命名后缀 `-{flavor}-{abi}.apk`、`-windows-{x64,x86,arm64}-setup.exe` / `-portable.zip`（应用内更新按后缀选包；前缀 `xcz-music` 可换）
 
-## 四、发版流程（与原作者一致，Android + Windows 双端）
+## 四、发版流程（一键脚本，Android + Windows 双端）
 
-1. 改版本号并同步：本地跑 `python apply_brand.py --version X.Y.Z`，或手动改上表两处核心配置。确保 `pubspec.yaml` 的 `version` 与 tag 一致，`appVersionCode = X*1000000+Y*1000+Z`。
-2. 提交并推送 `main`。
-3. 先建**草稿** Release（工作流只往已存在的 Release 挂附件）：
+一次性准备（只需做一次）：
 
+1. 安装 [GitHub CLI](https://cli.github.com/) 并登录：
    ```bash
-   gh release create vX.Y.Z --draft --title "小橙子音乐 vX.Y.Z" --notes "<更新内容>"
+   winget install GitHub.cli
+   gh auth login
    ```
-
-4. 打 tag 触发 Android 流水线（3 个 APK + 5 个 `.sha256`，共 10 个附件）：
-
+2. 确认已装 Inno Setup 6（PC 端安装包需要）。
+3. 把本目录的 `release.sh` 放到仓库根目录并提交推送：
    ```bash
-   git tag vX.Y.Z && git push origin vX.Y.Z
+   git add release.sh BRAND_SYNC.md && git commit -m "chore: 添加一键发版脚本" && git push origin main
    ```
 
-5. 本机（Windows，装好 Inno Setup 6）构建 Windows 端：
+以后每次发版（改完版本号、已提交并推送 `main` 之后）：
 
-   ```powershell
-   cd windows-app
-   powershell -ExecutionPolicy Bypass -File .\scripts\build_windows.ps1 -Version X.Y.Z
-   ```
+```bash
+bash release.sh 2.0.7 --notes "本次更新内容"
+```
 
-   产物在 `windows-app\dist`，生成/上传 12 个附件 + `checksums.txt`：
+脚本自动完成全部流程，不用再开网页：
 
-   ```bash
-   cd windows-app/dist
-   for f in xcz-music-*-setup.exe xcz-music-*-portable.zip; do sha256sum "$f" > "$f.sha256"; done
-   gh release upload vX.Y.Z xcz-music-*-setup.exe* xcz-music-*-portable.zip* checksums.txt
-   ```
+1. 校验工作区干净、本地与远端同步、版本号一致、tag/Release 未被占用
+2. 在 Windows 上构建 PC 端 6 个产物（3 架构 setup.exe + 3 架构 portable.zip）
+3. 生成 6 个 `.sha256` 与 `checksums.txt`
+4. 打 tag 并推送，触发 Android 流水线（约 8 分钟）
+5. 立刻创建草稿 Release 并上传 Windows 附件
+6. 等 Android 全绿后 `Publish Release` 自动转正
+7. 核对最终附件 **23 个**
 
-6. 等 Android 工作流全绿，`Publish Release` 会自动把草稿转正。
-7. 核对 Release 共 **23 个附件**：Android 10 + Windows 12 + `checksums.txt` 1。
+可选参数：
+
+| 参数               | 作用                              |
+| ---------------- | ------------------------------- |
+| `--notes "更新内容"` | 写入 Release 正文（应用内更新弹窗展示）        |
+| `--android-only` | 不构建 Windows，只发 Android（附件 10 个） |
+| `--no-wait`      | 上传完就退出，不等待构建                    |
+| `--help`         | 查看用法                            |
+
+如果脚本报「pubspec.yaml 版本是 X，不是 Y」，先执行 `python apply_brand.py --version Y`、提交并推送 `main`，再运行脚本。
+
+> 手动流程（脚本不可用时）见下：先建草稿 Release `gh release create vX.Y.Z --draft --verify-tag --title "小橙子音乐 vX.Y.Z" --notes "..."`，再 `git tag vX.Y.Z && git push origin vX.Y.Z`，然后运行 `build_windows.ps1 -Version X.Y.Z` 并上传 12 个附件 + `checksums.txt`，最后等 Publish Release 自动转正。
 
 ## 五、Secrets 配置
 
-| Secret | 必填 | 说明 |
-|---|---|---|
-| `RELEASE_KEYSTORE_BASE64` | 是 | 你的 keystore base64 |
-| `RELEASE_KEYSTORE_PASSWORD` 或 `RELEASE_STORE_PASSWORD` | 是 | 二选一，脚本都认 |
-| `RELEASE_KEY_ALIAS` | 否 | 不填会自动从 keystore 识别，再兜底 `shiyin` |
+| Secret                                                 | 必填 | 说明                              |
+| ------------------------------------------------------ | -- | ------------------------------- |
+| `RELEASE_KEYSTORE_BASE64`                              | 是  | 你的 keystore base64              |
+| `RELEASE_KEYSTORE_PASSWORD` 或 `RELEASE_STORE_PASSWORD` | 是  | 二选一，脚本都认                        |
+| `RELEASE_KEY_ALIAS`                                    | 否  | 不填会自动从 keystore 识别，再兜底 `shiyin` |
 
 没配签名时会回退 debug 签名，打出的包**不能覆盖安装正式版**，发版前请确认 `Prepare release signing` 日志出现 `Using release keystore from secrets`。
